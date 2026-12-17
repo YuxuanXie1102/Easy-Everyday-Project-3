@@ -136,7 +136,96 @@
     $('#bar').style.width=`${pct}%`; $('#progress').textContent=`今日确认 ${done}/${checks.length} · ${pct}%`;
     $('#todoDate').textContent=cnDate(d); $('#todayBtn').classList.toggle('show',selected!==key(today)); $('#reportBtn').classList.toggle('visible',d<today);
   }
+  function assistantRecords(section, date) {
+    const records = [];
+    const todayKey = key(today);
+    for (const [dayKey, data] of Object.entries(store)) {
+      if (date && dayKey !== date) continue;
+      if (!section || section === 'todo') {
+        for (const item of data.todos || []) records.push({
+          section:'todo', date:dayKey, id:item.id, title:item.text, time:item.time || null, label:item.cat || null,
+        });
+      }
+      if (!section || section === 'carry') {
+        for (const item of data.carry || []) {
+          if (!item.hidden) records.push({section:'carry', date:dayKey, id:item.id, title:item.text, time:null});
+        }
+      }
+    }
+    if ((!section || section === 'note') && (!date || date === todayKey)) {
+      (store[todayKey]?.forgetNote || '').split('\n').forEach((title, id) => {
+        if (title.trim()) records.push({section:'note', date:todayKey, id, title, time:null});
+      });
+    }
+    if (!section || section === 'shopping') {
+      extra.shoppingList.split('\n').forEach((title, id) => {
+        if (title.trim()) records.push({section:'shopping', date:null, id, title, time:null});
+      });
+    }
+    return records;
+  }
+
+  function applyAssistantOperation(operation) {
+    const {action, section, title, date, target, label, time} = operation;
+    if (!['create','update','delete'].includes(action) || !['todo','carry','note','shopping'].includes(section)) return false;
+    const current = target && assistantRecords(section, target.date).find(record =>
+      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label);
+    if (action !== 'create' && !current) return false;
+    if (action === 'create' && !title?.trim()) return false;
+    const dayKey = date || current?.date || key(today);
+    if (section === 'todo' && action === 'create') return window.easyEverydayAssistant.addConfirmedTask(operation);
+    if (section === 'note' && dayKey !== key(today)) return false;
+
+    if (section === 'shopping' || section === 'note') {
+      const shopping = section === 'shopping';
+      const note = shopping ? extra.shoppingList : day(dayKey).forgetNote || '';
+      const lines = note ? note.split('\n') : [];
+      if (action === 'create') lines.push(title);
+      if (action === 'update') lines[current.id] = title || current.title;
+      if (action === 'delete') lines.splice(current.id, 1);
+      if (shopping) {
+        extra.shoppingList = lines.join('\n');
+        $('#shoppingList').value = extra.shoppingList;
+        saveExtra();
+      } else {
+        day(dayKey).forgetNote = lines.join('\n');
+        save();
+        renderForget();
+      }
+      return true;
+    }
+
+    const field = section === 'todo' ? 'todos' : 'carry';
+    if (action === 'create') {
+      (day(dayKey).carry ||= []).push({id:uid(),text:title,packed:false,position:'',hidden:false});
+    } else {
+      const source = day(current.date)[field];
+      const index = source.findIndex(item => item.id === current.id);
+      const item = source[index];
+      if (!item) return false;
+      const recurring = section === 'carry' && extra.carryDefaults.some(record => record.id === item.id);
+      if (action === 'delete') {
+        if (recurring) item.hidden = true;
+        else source.splice(index, 1);
+      } else {
+        if (recurring && dayKey !== current.date) return false;
+        if (title) item.text = title;
+        if (section === 'todo' && time) item.time = time;
+        if (section === 'todo' && todoCats.some(([name]) => name === label)) item.cat = label;
+        if (dayKey !== current.date) {
+          source.splice(index, 1);
+          (day(dayKey)[field] ||= []).push(item);
+        }
+      }
+    }
+    save();
+    render();
+    return true;
+  }
+
   window.easyEverydayAssistant = Object.freeze({
+    records: assistantRecords,
+    apply: applyAssistantOperation,
     labels: () => todoCats.map(([name]) => name),
     selectedDay: () => selected,
     selectedLabel: () => todoCat,

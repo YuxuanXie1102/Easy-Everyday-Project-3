@@ -105,7 +105,7 @@
     const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
     if (Array.isArray(stored)) messages = stored.filter(entry => Number.isFinite(entry?.sentAt));
   } catch {}
-  let pending = messages.findLast(entry => entry.live && !entry.status) ?? null;
+  let pending = messages.findLast(entry => (entry.live || entry.action === 'create') && !entry.status) ?? null;
   function saveHistory() {
     try { localStorage.setItem(historyKey, JSON.stringify(messages)); }
     catch {}
@@ -282,6 +282,97 @@
     saveHistory();
     render();
   }
+  function operationCopy() {
+    const lang = document.documentElement.lang;
+    if (lang === 'en') return {
+      sections:{todo:'Dated tasks',note:'Today’s sticky note',shopping:'Shopping list',carry:'Before leaving'},
+      actions:{create:'Add',update:'Update',delete:'Delete'}, choose:'Which record do you mean?',
+      empty:'I couldn’t find a matching record.', changed:'Saved.', stale:'This record changed or this action is unavailable. Please check the list and try again.',
+      noChange:'What would you like to change?', more:'More matching records were found. Give me a name or date to narrow the list.',
+    };
+    if (lang === 'zh-TW') return {
+      sections:{todo:'日期待辦',note:'今日便條',shopping:'購物清單',carry:'出門檢查'},
+      actions:{create:'新增',update:'修改',delete:'刪除'}, choose:'你指的是哪一筆？',
+      empty:'找不到符合的記錄。', changed:'已儲存。', stale:'記錄已變更或這項操作無法完成，請查看清單後重試。',
+      noChange:'你想修改哪個內容？', more:'還有其他符合的記錄，可以提供名稱或日期來縮小範圍。',
+    };
+    return {
+      sections:{todo:'日期待办',note:'今日便签',shopping:'购物清单',carry:'出门检查'},
+      actions:{create:'添加',update:'修改',delete:'删除'}, choose:'你指的是哪一条？',
+      empty:'没有找到符合的记录。', changed:'已保存。', stale:'记录已变化或这项操作无法完成，请查看清单后再试。',
+      noChange:'你想修改什么内容？', more:'还有其他符合的记录，可以提供名称或日期来缩小范围。',
+    };
+  }
+
+  function recordLabel(record, copy) {
+    return [copy.sections[record.section], record.title, record.date, record.time].filter(Boolean).join(' · ');
+  }
+
+  function resolveOperation(result) {
+    const copy = operationCopy();
+    const sentAt = Date.now();
+    const entry = {...result, action:result.kind, sentAt};
+    if (entry.action === 'create') return entry;
+    if (entry.action === 'update' && !entry.title && !entry.date && !entry.time && !entry.label) {
+      return {reply:copy.noChange, sentAt};
+    }
+    const query = entry.target?.normalize('NFKC').toLowerCase();
+    const candidates = window.easyEverydayAssistant.records(entry.section, entry.targetDate)
+      .filter(record => !query || record.title.normalize('NFKC').toLowerCase().includes(query));
+    if (!candidates.length) return {reply:copy.empty, sentAt};
+    if (entry.action === 'read') {
+      const lines = candidates.slice(0, 20).map(record => recordLabel(record, copy));
+      if (candidates.length > 20) lines.push(copy.more);
+      return {reply:lines.join('\n'), sentAt};
+    }
+    if (candidates.length > 20) return {reply:copy.more, sentAt};
+    if (candidates.length === 1) {
+      entry.target = candidates[0];
+      entry.section = entry.target.section;
+    } else {
+      entry.choices = candidates;
+    }
+    return entry;
+  }
+
+  function renderOperation(body, entry) {
+    const copy = operationCopy();
+    if (entry.status) {
+      body.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : entry.status === 'canceled' ? ui().canceled : copy.stale));
+      return;
+    }
+    if (entry.choices) {
+      body.append(node('p','ee-bubble',copy.choose));
+      for (const record of entry.choices) {
+        body.append(button(recordLabel(record, copy), () => {
+          entry.target = record;
+          entry.section = record.section;
+          delete entry.choices;
+          saveHistory();
+          render();
+        }));
+      }
+    } else {
+      const details = [copy.actions[entry.action], copy.sections[entry.section], entry.target?.title,
+        entry.action === 'update' && entry.title ? '→ ' + entry.title : entry.action === 'create' ? entry.title : null,
+        entry.date || entry.target?.date, entry.time || entry.target?.time, entry.label].filter(Boolean);
+      body.append(node('p','ee-bubble',details.join(' · ')));
+      body.append(button(copy.actions[entry.action], () => {
+        if (entry.status) return;
+        entry.status = window.easyEverydayAssistant.apply(entry) ? 'saved' : 'stale';
+        if (pending === entry) pending = null;
+        saveHistory();
+        render();
+      },'ee-button ee-button-primary'));
+    }
+    body.append(button(ui().cancel, () => {
+      entry.status = 'canceled';
+      if (pending === entry) pending = null;
+      saveHistory();
+      render();
+    }));
+  }
+
   function render() {
     const c = ui();
     const scroll = thread.scrollTop;
@@ -300,6 +391,7 @@
       }
       if (entry.request != null) message('user').append(node('p','ee-bubble',entry.request));
       else if (entry.reply != null) message('assistant').append(node('p','ee-bubble',entry.reply));
+      else if (entry.action) renderOperation(message('assistant'), entry);
       else renderCard(message('assistant'), entry);
     }
     thread.scrollTop = scroll;
@@ -320,7 +412,7 @@
         body:JSON.stringify({
           message:request, locale:document.documentElement.lang,
           timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-          labels:window.easyEverydayAssistant.labels(), draft:prior,
+          labels:window.easyEverydayAssistant.labels(), draft:prior?.action === 'create' && !prior.status ? prior : null,
         }),
       });
       if (!response.ok) throw new Error(response.status === 503 ? 'offline' : 'request failed');
@@ -330,12 +422,12 @@
       if (result.kind === 'clarify') {
         messages.push({reply:result.question, sentAt});
       } else {
-        const next = {kind:0, live:true, sentAt, title:result.title, date:result.date ?? window.easyEverydayAssistant.selectedDay(), time:result.time, label:result.label ?? window.easyEverydayAssistant.selectedLabel()};
-        if (prior && prior === pending && !prior.status) {
+        const next = resolveOperation(result);
+        if (prior?.action === 'create' && next.action === 'create' && prior.section === next.section && !prior.status) {
           const index = messages.indexOf(prior);
           if (index !== -1) messages.splice(index,1);
         }
-        pending = next;
+        pending = next.action === 'create' ? next : null;
         messages.push(next);
       }
       saveHistory();
