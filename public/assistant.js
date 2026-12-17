@@ -2,7 +2,7 @@
   const copy = {
     en: {
       demo:'Try example cards', demoIntro:'Examples · no records are saved', demoCompleted:'Example confirmed. No record was saved.', assistant:'Easy Everyday Assistant', preview:'OpenAI · Dated tasks', open:'Open assistant', close:'Close assistant', you:'You',
-      greeting:'What would you like to organize?', placeholder:'Tell me what to do…', voice:'Voice input', attach:'Upload timetable image', send:'Send',
+      greeting:'How’s your day?\nHow can I help you?', placeholder:'Tell me what to do…', voice:'Voice input', attach:'Upload timetable image', send:'Send',
       examples:['Remind me to submit the assignment Friday at 3 PM.','Where are my headphones?','When did I last change the sheets?','Remind me to take the recycling out Friday.'],
       names:['New to-do','Item location','Last activity','New reminder','Save item location','Log completed activity'],
       fields:['Date','Time','Label','Last recorded location','Updated','Last done','Remind me on','At','Location','Recorded on','Completed on'],
@@ -16,7 +16,7 @@
     },
     'zh-CN': {
       demo:'查看示例卡片', demoIntro:'示例模式 · 不会保存记录', demoCompleted:'示例已确认，未保存记录。', assistant:'轻轻过一天助手', preview:'OpenAI · 日期待办', open:'打开助手', close:'关闭助手', you:'你',
-      greeting:'今天想整理些什么？', placeholder:'输入你想做的事…', voice:'语音输入', attach:'上传课表图片', send:'发送',
+      greeting:'今天过得怎么样？\n有什么我能帮你的？', placeholder:'输入你想做的事…', voice:'语音输入', attach:'上传课表图片', send:'发送',
       examples:['提醒我周五下午三点交作业。','我的耳机放在哪里？','我上次什么时候换床单？','提醒我周五把回收垃圾拿出去。'],
       names:['新增待办','物品位置','上次活动','新增提醒','保存物品位置','记录已完成事项'],
       fields:['日期','时间','标签','上次记录的位置','更新于','上次完成','提醒日期','提醒时间','位置','记录日期','完成日期'],
@@ -30,7 +30,7 @@
     },
     'zh-TW': {
       demo:'查看示例卡片', demoIntro:'示例模式 · 不會儲存記錄', demoCompleted:'示例已確認，未儲存記錄。', assistant:'輕輕過一天助手', preview:'OpenAI · 日期待辦', open:'開啟助手', close:'關閉助手', you:'你',
-      greeting:'今天想整理些什麼？', placeholder:'輸入你想做的事…', voice:'語音輸入', attach:'上傳課表圖片', send:'傳送',
+      greeting:'今天過得怎麼樣？\n有什麼我能幫你的？', placeholder:'輸入你想做的事…', voice:'語音輸入', attach:'上傳課表圖片', send:'傳送',
       examples:['提醒我週五下午三點交作業。','我的耳機放在哪裡？','我上次什麼時候換床單？','提醒我週五把回收垃圾拿出去。'],
       names:['新增待辦','物品位置','上次活動','新增提醒','儲存物品位置','記錄已完成事項'],
       fields:['日期','時間','標籤','上次記錄的位置','更新於','上次完成','提醒日期','提醒時間','位置','記錄日期','完成日期'],
@@ -78,6 +78,7 @@
       <div class="ee-assistant-thread" role="log" aria-label="Assistant conversation"></div>
       <form class="ee-composer">
         <div class="ee-compose-note" role="status"></div>
+        <div class="ee-voice-preview" hidden></div>
         <div class="ee-composer-row">
           <button class="ee-round ee-voice" type="button">${icon('mic')}</button>
           <div class="ee-composer-field">
@@ -105,9 +106,18 @@
     const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
     if (Array.isArray(stored)) messages = stored.filter(entry => Number.isFinite(entry?.sentAt));
   } catch {}
+  const contextKey = 'easy-everyday-assistant-context-v1';
+  let activeContext = null;
+  try { activeContext = JSON.parse(localStorage.getItem(contextKey) || 'null'); } catch {}
   let pending = messages.findLast(entry => (entry.live || entry.action === 'create') && !entry.status) ?? null;
   function saveHistory() {
-    try { localStorage.setItem(historyKey, JSON.stringify(messages)); }
+    if (activeContext && messages.some(entry => entry.contextId === activeContext.id &&
+      (['saved','canceled'].includes(entry.status) || (entry.operations && entry.index >= entry.operations.length)))) activeContext = null;
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(messages));
+      if (activeContext) localStorage.setItem(contextKey,JSON.stringify(activeContext));
+      else localStorage.removeItem(contextKey);
+    }
     catch {}
   }
   let selectedFile = null;
@@ -728,6 +738,7 @@
       }
       if (entry.request != null) message('user').append(node('p','ee-bubble',entry.request));
       else if (entry.reply != null) message('assistant').append(node('p','ee-bubble',entry.reply));
+      else if (entry.clearChat) renderClearChat(message('assistant'),entry);
       else if (entry.timetable) renderTimetable(message('assistant'),entry);
       else if (entry.operations) renderBatch(message('assistant'), entry);
       else if (entry.action) renderOperation(message('assistant'), entry);
@@ -859,12 +870,12 @@
       else messages.push({reply:copy.empty,sentAt});
       selectedFile = null;
       attachment.value = '';
-      input.value = '';
       note.textContent = '';
       saveHistory(); render();
       thread.scrollTop = thread.scrollHeight;
     } catch {
-      note.textContent = copy.imageError;
+      note.textContent = copy.imageError + ' ';
+      note.append(button(chatControlCopy().retry,()=>sendTimetable(file,request)));
       note.append(button(ui().clear,()=>{ selectedFile = null; attachment.value = ''; note.replaceChildren(); }));
     } finally {
       sending = false;
@@ -904,6 +915,7 @@
         session.stream.getTracks().forEach(track=>track.stop());
         if (recognition !== session) return;
         mic.setAttribute('aria-pressed','false');
+        session.previewRecognition?.abort();
         note.textContent = copy.transcribing;
         try {
           const type = (chunks[0]?.type || session.recorder.mimeType).split(';')[0];
@@ -926,12 +938,33 @@
           if (!text) { finish(copy.noSpeech); return; }
           input.value = [input.value.trim(),text].filter(Boolean).join(' ').slice(0,input.maxLength);
           finish(copy.reviewVoice);
-          input.focus();
+          input.focus({preventScroll:true});
+          input.setSelectionRange(input.value.length,input.value.length);
+          input.scrollLeft = input.scrollWidth;
         } catch {
           finish(copy.voiceError);
         }
       };
       session.recorder.start();
+      const BrowserSpeech = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const preview = get('.ee-voice-preview');
+      if (BrowserSpeech) {
+        try {
+          const live = new BrowserSpeech();
+          session.previewRecognition = live;
+          live.lang = document.documentElement.lang === 'en' ? 'en-CA' : document.documentElement.lang || 'zh-CN';
+          live.continuous = true;
+          live.interimResults = true;
+          live.onresult = event => {
+            if (recognition !== session || session.recorder.state !== 'recording') return;
+            preview.textContent = Array.from(event.results).map(result=>result[0]?.transcript || '').join(' ').trim();
+            preview.hidden = !preview.textContent;
+            preview.scrollTop = preview.scrollHeight;
+            thread.scrollTop = thread.scrollHeight;
+          };
+          live.start();
+        } catch { session.previewRecognition = null; }
+      }
       session.timer = setTimeout(()=>{ if (session.recorder.state === 'recording') session.recorder.stop(); },60000);
       mic.setAttribute('aria-pressed','true');
       note.textContent = copy.listening;
@@ -946,9 +979,95 @@
     recognition = null;
     clearTimeout(session.timer);
     session.controller.abort();
+    session.previewRecognition?.abort();
+    const preview = get('.ee-voice-preview');
+    preview.hidden = true;
+    preview.textContent = '';
     if (session.recorder?.state === 'recording') session.recorder.stop();
     session.stream?.getTracks().forEach(track=>track.stop());
     get('.ee-voice').setAttribute('aria-pressed','false');
+  }
+
+  function chatControlCopy() {
+    const lang = document.documentElement.lang;
+    if (lang === 'en') return {
+      title:'Delete all chats with the AI assistant?', repeat:'Permanently delete all chats with the AI assistant?',
+      warning:'This can’t be undone. Deleted chats can’t be recovered.', cancel:'Cancel', confirm:'Continue', remove:'Delete chats',
+      canceled:'Request canceled.', error:'Could not clear chat history. Try again.', failed:'The message could not be sent.', retry:'Retry',
+    };
+    if (lang === 'zh-TW') return {
+      title:'要刪除與 AI 助手的所有聊天記錄嗎？', repeat:'確定要刪除與 AI 助手的所有聊天記錄嗎？',
+      warning:'此操作無法復原，刪除的聊天記錄無法恢復。', cancel:'取消', confirm:'確定', remove:'刪除聊天記錄',
+      canceled:'已取消請求。', error:'無法清除聊天記錄，請重試。', failed:'訊息未能傳送。', retry:'重試',
+    };
+    return {
+      title:'要删除与 AI 助手的所有聊天记录吗？', repeat:'确定要删除与 AI 助手的所有聊天记录吗？',
+      warning:'该操作不可撤销，删除的聊天记录无法恢复。', cancel:'取消', confirm:'确定', remove:'删除聊天记录',
+      canceled:'已取消请求。', error:'无法清除聊天记录，请重试。', failed:'消息未能发送。', retry:'重试',
+    };
+  }
+
+  const clearDialog = node('dialog','ee-clear-dialog');
+  const clearTitle = node('h3');
+  clearTitle.id = 'ee-clear-title';
+  clearDialog.setAttribute('aria-labelledby',clearTitle.id);
+  const clearWarning = node('p');
+  const clearActions = node('div','ee-card-actions');
+  const cancelClear = button('',()=>clearDialog.close());
+  const confirmClear = button('',()=>{
+    if (sending) return;
+    try {
+      localStorage.removeItem(historyKey);
+      localStorage.removeItem(contextKey);
+    } catch {
+      clearDialog.close();
+      note.textContent = chatControlCopy().error;
+      return;
+    }
+    stopVoice();
+    messages = [];
+    pending = null;
+    activeContext = null;
+    selectedFile = null;
+    attachment.value = '';
+    input.value = '';
+    note.textContent = '';
+    clearDialog.close();
+    render();
+    thread.scrollTop = 0;
+  },'ee-button ee-danger');
+  clearActions.append(cancelClear,confirmClear);
+  clearDialog.append(clearTitle,clearWarning,clearActions);
+  root.append(clearDialog);
+
+  function renderClearChat(body,entry) {
+    const copy = chatControlCopy();
+    const card = node('div','ee-card ee-operation ee-operation-delete');
+    body.append(card);
+    card.append(node('p','',entry.status ? copy.canceled : copy.title));
+    if (entry.status) return;
+    const actions = node('div','ee-card-actions');
+    actions.append(button(copy.cancel,()=>{
+      entry.status = 'canceled';
+      saveHistory(); render();
+    }),button(copy.confirm,()=>{
+      if (sending || clearDialog.open) return;
+      clearTitle.textContent = copy.repeat;
+      clearWarning.textContent = copy.warning;
+      cancelClear.textContent = copy.cancel;
+      confirmClear.textContent = copy.remove;
+      clearDialog.showModal();
+      cancelClear.focus();
+    },'ee-button ee-button-primary'));
+    card.append(actions);
+  }
+
+  function chatCommand(request) {
+    const clean = request.normalize('NFKC').trim().replace(/[。！？.!?]+$/,'').trim();
+    if (/^(?:请|請|帮我|幫我|把|请帮我|請幫我|我想|我要)?\s*(?:删除|刪除|清除|清空|清理).{0,28}(?:聊天|对话|對話)(?:的)?(?:记录|記錄|歷史|历史)$/.test(clean) ||
+        /^(?:please\s+)?(?:clear|delete|erase)\s+(?:all\s+)?(?:(?:of\s+)?(?:our|my|the)\s+)?(?:chat history|conversation history|chats)$/i.test(clean)) return 'clear';
+    if (/^(?:算了[，, ]*)?(?:不做了|不加了|不用了|取消(?:这个|這個|刚才的|剛才的)?)(?:吧|了)?$|^算了$|^(?:cancel(?: this| that| it| this request)?|never mind|nevermind)$/i.test(clean)) return 'cancel';
+    return null;
   }
 
   async function send(request) {
@@ -957,8 +1076,32 @@
       if (recognition.recorder?.state === 'recording') recognition.recorder.stop();
       return;
     }
-    if (selectedFile) return sendTimetable(selectedFile,request);
+    if (clearDialog.open) return;
+    if (selectedFile) {
+      if (input.value.trim() === request) input.value = '';
+      return sendTimetable(selectedFile,request);
+    }
     if (!request) return;
+    if (input.value.trim() === request) input.value = '';
+    const command = chatCommand(request);
+    if (command) {
+      const sentAt = Date.now();
+      const latestBatch = messages.findLast(entry=>entry.operations && entry.index < entry.operations.length);
+      messages.push({request,sentAt});
+      if (command === 'clear') messages.push({clearChat:true,sentAt});
+      else {
+        if (pending && !pending.status) pending.status = 'canceled';
+        if (latestBatch?.current && !latestBatch.current.status) latestBatch.current.status = 'canceled';
+        if (latestBatch) latestBatch.index = latestBatch.operations.length;
+        activeContext = null;
+        pending = null;
+        messages.push({reply:chatControlCopy().canceled,sentAt});
+      }
+      note.textContent = '';
+      saveHistory(); render();
+      thread.scrollTop = thread.scrollHeight;
+      return;
+    }
     sending = true;
     const sendButton = get('.ee-send');
     sendButton.disabled = true;
@@ -966,6 +1109,8 @@
     const activeBatch = messages.findLast(entry => entry.operations && entry.index < entry.operations.length);
     const batchDraft = activeBatch?.current;
     const prior = (batchDraft?.action === 'create' && !batchDraft.status ? batchDraft : pending);
+    const context = activeContext;
+    const answers = context ? [...context.turns, ...(context.question ? [{question:context.question,answer:request}] : [])].slice(-8) : null;
     const savedCarry = messages.map(entry => entry.lastSaved || entry)
       .findLast(entry => entry.section === 'carry' && entry.status === 'saved' && entry.action !== 'delete');
     const recent = savedCarry ? {
@@ -985,6 +1130,7 @@
           message:request, locale:document.documentElement.lang,
           timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
           labels:window.easyEverydayAssistant.labels(), draft:prior?.action === 'create' && !prior.status ? prior : null,
+          followUp:context ? {request:context.request,turns:answers} : null,
           recent, candidates:candidates.map(({section,title,date,displayTitle})=>({section,title:String(displayTitle || title).slice(0,160),date})),
         }),
       });
@@ -996,8 +1142,11 @@
       messages.push({request, sentAt});
       if (operations.length > 1) {
         pending = null;
-        messages.push({operations, index:0, sentAt});
+        if (context?.question) activeContext = {...context,turns:answers,question:null};
+        messages.push({operations, index:0, sentAt, contextId:context?.question ? context.id : null});
       } else if (operations[0].kind === 'clarify') {
+        activeContext = {id:context?.id || sentAt,request:context?.request || request,
+          turns:answers || [],question:operations[0].question};
         messages.push({reply:operations[0].question, sentAt});
       } else {
         const operation = operations[0];
@@ -1005,6 +1154,7 @@
         if (revising) {
           const changes = Object.fromEntries(Object.entries(operation).filter(([,value]) => value != null));
           const next = {...prior, ...changes, section:prior.section, editing:false, sentAt};
+          if (context?.question) { next.contextId = context.id; activeContext = {...context,turns:answers,question:null}; }
           if (prior === batchDraft) activeBatch.current = next;
           else {
             const index = messages.indexOf(prior);
@@ -1014,19 +1164,23 @@
           }
         } else {
           const next = resolveOperation(operation,operation.matchedRecords);
+          if (context?.question && next.action) {
+            next.contextId = context.id;
+            activeContext = {...context,turns:answers,question:null};
+          }
+          if (context?.question && next.action === 'read') activeContext = null;
           pending = next.action === 'create' ? next : null;
           messages.push(next);
         }
       }
       saveHistory();
       note.textContent = '';
-      input.value = '';
-      input.blur();
       render();
       thread.scrollTop = thread.scrollHeight;
     } catch (error) {
-      input.value = request;
-      note.textContent = error.message === 'offline' ? ui().offline : ui().error;
+      const copy = chatControlCopy();
+      note.textContent = copy.failed + ' ';
+      note.append(button(copy.retry,()=>send(request)));
     } finally {
       sending = false;
       sendButton.disabled = false;
@@ -1089,7 +1243,7 @@
   };
   get('.ee-close').onclick = close;
   get('.ee-assistant-shade').onclick = () => { if (mobile.matches) close(); };
-  root.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+  root.addEventListener('keydown', event => { if (event.key === 'Escape' && !clearDialog.open && !event.defaultPrevented) close(); });
   get('.ee-voice').setAttribute('aria-pressed','false');
   get('.ee-voice').onclick = () => {
     if (recognition?.recorder?.state === 'recording') recognition.recorder.stop();

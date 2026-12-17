@@ -49,7 +49,7 @@ function allowed(client) {
 }
 
 async function draftTask(input, client) {
-  const { message, locale, timeZone, labels, draft, recent, candidates } = input ?? {};
+  const { message, locale, timeZone, labels, draft, recent, candidates, followUp } = input ?? {};
   if (typeof message !== 'string' || !message.trim() || message.length > 500 ||
       !Array.isArray(labels) || labels.length > 80 ||
       labels.some(label => typeof label !== 'string' || !label.trim() || label.length > 64)) {
@@ -82,6 +82,11 @@ async function draftTask(input, client) {
   const recentSaved = recent?.section === 'carry' && typeof recent.title === 'string' ? {
     section:'carry', title:recent.title.slice(0,240), date:validDate(recent.date) ? recent.date : today,
   } : null;
+  const context = typeof followUp?.request === 'string' && Array.isArray(followUp.turns) ? {
+    request:followUp.request.slice(0,500),
+    turns:followUp.turns.slice(-8).filter(turn=>typeof turn?.question==='string' && typeof turn?.answer==='string')
+      .map(turn=>({question:turn.question.slice(0,500),answer:turn.answer.slice(0,500)})),
+  } : null;
   const language = locale === 'en' ? 'English' : locale === 'zh-TW' ? 'Traditional Chinese' : 'Simplified Chinese';
   try {
     const response = await fetch('https://api.openai.com/v1/responses', {
@@ -92,6 +97,7 @@ async function draftTask(input, client) {
         store: false,
         max_output_tokens: 2400,
         instructions: [
+          'If clarificationContext is present, the user is still working on that request. Combine their original request, prior questions and answers, and the newest message. A short reply is an answer to the latest question, not a new standalone request. For example, if the original request was to bring something for Cathy and the user now supplies the food name, create a carry item for Cathy using that answer. Preserve details the user already gave. Ask only for any still-missing information, and keep the original intent until confirmation or cancellation.',
           'For speech transcripts, ignore fillers, hesitations, false starts and repetitions. Use the final stated task, person, date, time and location. Do not make duplicate operations from repeated words. If material details remain genuinely ambiguous, ask a short clarification; if time is only approximate or omitted, do not invent a time. Explicit midnight at the end of a named day is 00:00 on the following calendar date.',
           'Editing labels or categories in the dated-task or expense label manager is section label. Use create for adding a label, delete for removing it, update for renaming or a generic edit, and read for listing labels. Set labelScope todo or expense only when the user identifies which manager, otherwise leave null for on-screen selection. Put the label name exactly as spoken in title for create, the old name in target for delete or rename, and the new name in title for rename. Do not translate label names, since these may be user-defined. This intent is distinct from assigning a label to an individual record. Never choose colors or claim labels or records have been deleted.',
           'Requests to change the website interface language are update operations with section language and interfaceLanguage set to zh-CN for 中文/普通话/简体中文 or unspecified Chinese, zh-TW for 繁體中文/繁体中文 or Traditional Chinese, or en for 英语/英文/English. This is a website setting, not a translation request. No target record is needed. Ask for clarification for unsupported or unspecified languages.',
@@ -116,7 +122,7 @@ async function draftTask(input, client) {
           'Resolve relative dates from the supplied local date and time zone; use YYYY-MM-DD. If no date is specified, return null. Use HH:mm for explicit times and null for unspecified times. Never guess a time.',
           'Select an exact existing label from the labels list, or return null if uncertain. Do not invent a label. Set unused fields to null.',
         ].join('\n'),
-        input: JSON.stringify({ message, currentDraft: prior, recentSaved, records, today, timeZone, labels }),
+        input: JSON.stringify({ message, currentDraft: prior, clarificationContext:context, recentSaved, records, today, timeZone, labels }),
         text: { format: { type: 'json_schema', name: 'easy_everyday_task_draft', strict: true, schema: {type:'object', properties:{operations:{type:'array', items:operationSchema}}, required:['operations'], additionalProperties:false} } },
       }),
       signal: AbortSignal.timeout(25000),

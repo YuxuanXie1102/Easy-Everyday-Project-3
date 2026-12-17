@@ -224,3 +224,11 @@
 .ee-label-swatch { width:12px; height:12px; border-radius:50%; flex:none }
 .ee-label-affected { max-height:190px; overflow:auto; overflow-wrap:anywhere }
 .ee-operation .ee-card-editor select { min-height:34px; max-width:100%; border:1px solid var(--line); border-radius:7px; background:var(--inner); color:inherit }
+
+.ee-bubble { white-space:pre-line }
+.ee-voice-preview { max-height:5em; overflow:auto; margin:4px 2px 8px; padding:7px 10px; border-radius:9px; background:var(--bg); overflow-wrap:anywhere; font-size:13px }
+.ee-clear-dialog { pointer-events:auto; width:min(400px,calc(100% - 32px)); padding:20px; border:1px solid var(--line); border-radius:15px; background:var(--inner); color:var(--text) }
+.ee-clear-dialog::backdrop { background:rgba(0,0,0,.48) }
+.ee-clear-dialog h3 { margin:0; font-size:17px }
+.ee-clear-dialog p { font-size:13px; color:var(--muted); margin:8px 0 14px }
+.ee-assistant .ee-danger { background:#9f3434; color:#fff; border-color:#9f3434 }
