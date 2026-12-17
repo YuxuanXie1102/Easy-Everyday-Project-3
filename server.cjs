@@ -20,6 +20,15 @@ const schema = `CREATE TABLE IF NOT EXISTS records (
 CREATE INDEX IF NOT EXISTS records_owner_day ON records(owner, day, type);
 CREATE TABLE IF NOT EXISTS preferences (
  owner TEXT PRIMARY KEY, extra TEXT NOT NULL, revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_states (
+ owner TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS evidence (
+ owner TEXT NOT NULL, day TEXT NOT NULL, check_id TEXT NOT NULL,
+ check_text TEXT NOT NULL DEFAULT '', content_type TEXT NOT NULL,
+ image BYTEA NOT NULL, uploaded_at TEXT NOT NULL,
+ PRIMARY KEY(owner, day, check_id)
 );`;
 // Serialize reads and writes for each browser; keep revision and records atomic.
 async function transaction(owner, work) {
@@ -60,11 +69,13 @@ app.use('/api', (req, res, next) => {
   // 拒绝其他站点从浏览器发来的写请求；前端应和 API 使用同一网址。
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     if (req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'Cross-site request denied' });
-    if (!req.is('application/json')) return res.status(415).json({ error: 'Use Content-Type: application/json' });
+    const isEvidenceImage = req.path === '/evidence' && req.method === 'PUT' && req.is('image/*');
+    if (!isEvidenceImage && !req.is('application/json')) return res.status(415).json({ error: 'Use Content-Type: application/json' });
   }
   next();
 });
-app.use('/api', express.json({ limit: '2mb' }));
+app.use('/api/evidence', express.raw({ type: 'image/*', limit: '8mb' }));
+app.use('/api', express.json({ limit: '5mb' }));
 
 // 3. 输入检查：日期、类型和记录内容，错误会返回 400。
 function validDay(day) {
@@ -111,8 +122,59 @@ async function readState(client, owner) {
     exists: !!settings || Object.keys(store).length > 0,
     namespace: createHash('sha256').update(owner).digest('hex').slice(0, 24) };
 }
-app.get('/api/state', async (req, res) => res.json(await transaction(req.owner, client => readState(client, req.owner))));
+// The complete Easy Everyday app stores its whole JSON state. The repository
+// contains only this empty schema; personal records live in PostgreSQL.
+app.get('/api/state', async (req, res) => {
+  const row = (await db.query('SELECT state FROM app_states WHERE owner=$1', [req.owner])).rows[0];
+  if (!row) return res.json({ store: {}, extra: {}, exists: false });
+  const state = JSON.parse(row.state);
+  res.json({ store: state.store || {}, extra: state.extra || {}, exists: true });
+});
 app.put('/api/state', async (req, res) => {
+  const body = req.body || {};
+  if (!object(body.store) || !object(body.extra) || !safeTree(body) || JSON.stringify(body).length > 5_000_000)
+    return res.status(400).json({ error: 'Invalid state' });
+  const now = new Date().toISOString();
+  await db.query(
+    'INSERT INTO app_states(owner,state,updated_at) VALUES ($1,$2,$3) ON CONFLICT(owner) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at',
+    [req.owner, JSON.stringify({ store: body.store, extra: body.extra }), now]
+  );
+  res.json({ ok: true, updatedAt: now });
+});
+
+app.get('/api/evidence', async (req, res) => {
+  const { day, checkId, view } = req.query;
+  if (typeof day !== 'string' || typeof checkId !== 'string' || !day || !checkId)
+    return res.status(400).json({ error: 'day and checkId are required' });
+  const row = (await db.query(
+    'SELECT check_text,content_type,image,uploaded_at FROM evidence WHERE owner=$1 AND day=$2 AND check_id=$3',
+    [req.owner, day, checkId]
+  )).rows[0];
+  if (!row) return res.json({ exists: false });
+  if (view === '1') {
+    res.set('Content-Type', row.content_type);
+    res.set('Content-Disposition', 'inline');
+    return res.send(row.image);
+  }
+  res.json({ exists: true, checkText: row.check_text, contentType: row.content_type, uploadedAt: row.uploaded_at });
+});
+app.put('/api/evidence', async (req, res) => {
+  const { day, checkId, checkText = '' } = req.query;
+  if (typeof day !== 'string' || typeof checkId !== 'string' || !day || !checkId || !Buffer.isBuffer(req.body) || !req.body.length)
+    return res.status(400).json({ error: 'Valid image, day and checkId are required' });
+  const contentType = req.get('content-type');
+  if (!/^image\/(?:jpeg|png|webp|gif|heic|heif)$/i.test(contentType || ''))
+    return res.status(415).json({ error: 'Unsupported image type' });
+  const uploadedAt = new Date().toISOString();
+  await db.query(
+    'INSERT INTO evidence(owner,day,check_id,check_text,content_type,image,uploaded_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(owner,day,check_id) DO UPDATE SET check_text=excluded.check_text, content_type=excluded.content_type, image=excluded.image, uploaded_at=excluded.uploaded_at',
+    [req.owner, day, checkId, String(checkText).slice(0, 500), contentType, req.body, uploadedAt]
+  );
+  res.json({ exists: true, checkText: String(checkText).slice(0, 500), contentType, uploadedAt });
+});
+
+/* Legacy Project 2 state endpoint retained below for record-by-record API use. */
+app.put('/api/legacy-state', async (req, res) => {
   const body = req.body || {};
   if (!object(body.store) || !object(body.extra) || !Number.isSafeInteger(body.revision) || body.revision < 0 || !safeTree(body))
     return res.status(400).json({ error: 'Invalid state' });

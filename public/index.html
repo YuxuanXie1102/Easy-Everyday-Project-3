@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Easy Everyday Project 2 Version</title>
+<title>轻轻过一天</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -10,21 +11,16 @@
 <header>
 <b class="brand">
 <i>✦</i>
-<span>Easy Everyday</span>
+<span>轻轻过一天</span>
 </b>
-<div class="headerActions">
-<button id="exportBackup" class="iconButton" type="button" aria-label="导出备份" title="导出备份" data-no-translate>
-<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
-</button>
 <button id="dark">
 <span class="modeIcon">◐</span>
 <span class="modeText">夜间</span>
 </button>
-<div class="languageSwitch" role="group" aria-label="Language" data-no-translate=""><button type="button" data-language="zh-CN" aria-pressed="true" lang="zh-CN">中文</button><button type="button" data-language="en" aria-pressed="false" lang="en">English</button></div>
-</div>
 </header>
 <div class="shell">
-
+<aside id="desktopNav">
+</aside>
 <main>
 <section class="page active" id="home">
 <div class="intro">
@@ -130,18 +126,183 @@
 <div class="weekEditor" id="weekEditor">
 </div>
 </section>
-
-
-
-
-
-
+<section class="page" id="records">
+<div class="intro">
+<small>RECORDS</small>
+<h1>我的记录</h1>
+<p>饮食、资产和消费，分类收在一起。</p>
+</div>
+<div class="tabs">
+<button class="active" data-tab="food">饮食</button>
+<button data-tab="assets">资产</button>
+<button data-tab="expense">记账</button>
+</div>
+<article class="card tab active" id="food">
+<div class="title">
+<h2>饮食与饮水</h2>
+<button id="manageMeals">编辑餐次</button>
+</div>
+<div class="grid" id="meals">
+</div>
+</article>
+<article class="card tab" id="assets">
+<div class="title">
+<h2>资产记录</h2>
+<div class="assetTitleActions"><button id="allAssetTrend">查看全部走势</button><button id="addAsset">添加资产</button></div>
+</div>
+<div class="grid" id="assetList">
+</div>
+</article>
+<article class="card tab" id="expense">
+<div class="title">
+<h2>月度记账</h2><button id="openBills">查看往月账单</button>
+<small id="expenseSum">
+</small>
+</div>
+<div class="expenseTop">
+<div class="donut" id="donut">
+<span>
+<small>本月支出</small>
+<b id="donutSum">
+</b>
+</span>
+</div>
+<div id="legend">
+</div>
+</div>
+<div class="form">
+<div class="pills" id="expenseCats">
+</div>
+<div class="input">
+<input id="amount" inputmode="decimal" placeholder="金额">
+<input id="merchant" placeholder="商户名称"><input id="note" placeholder="备注">
+<button id="addExpense">＋ 记一笔</button>
+</div>
+</div>
+<div id="expenses">
+</div>
+</article>
+</section>
+<section class="page" id="billsPage"><div class="scheduleHead"><button id="closeBills">← 返回</button><div><h1>月度账单</h1><p>按月份查看，或筛选最近的记录。</p></div></div><article class="card"><div class="billFilters"><label>月份<input id="billMonth" type="month"></label><label>范围<select id="billRange"><option value="month">所选月份</option><option value="3">近三个月</option><option value="6">近半年</option><option value="12">近一年</option></select></label><label>标签<select id="billCat"><option value="">全部</option></select></label><label>商户<input id="billMerchant" placeholder="不区分大小写"></label><label>最低金额<input id="billMin" type="number" min="0" inputmode="decimal"></label><label>最高金额<input id="billMax" type="number" min="0" inputmode="decimal"></label></div><div id="billSummary"></div><div id="billResults"></div></article></section>
+<section class="page" id="tools">
+<div class="intro toolIntro">
+<div>
+<small>TOOLS</small>
+<h1>轻松小工具</h1>
+<p>实用清单和轻松选择，都收在这里。</p>
+</div>
+<button id="openToolPicker">切换工具</button>
+</div>
+<article class="card tool toolView active" id="randomTool">
+<div>
+<h2>吃什么呢</h2>
+<textarea id="choices">麻辣烫&#10;寿司&#10;越南粉&#10;三明治</textarea>
+<button id="pick">✦ 帮我选择</button>
+</div>
+<aside>
+<small>这次就选</small>
+<b id="result">等待选择</b>
+</aside>
+</article>
+<article class="card toolView shoppingTool" id="shoppingTool">
+<div class="title">
+<h2>购物清单</h2>
+<small id="shoppingSaved">自动保存</small>
+</div>
+<textarea id="shoppingList" placeholder="一行写一件想买的东西…">
+</textarea>
+</article>
+<article class="card toolView utilityTool cookTool" id="cookTool">
+<div class="title"><h2>今天做什么饭？</h2><small id="cookDate"></small></div>
+<div class="pantryGroup" id="ingredientGroup">
+  <b>食材</b>
+  <div class="pantryAdd"><input id="pantryInput" placeholder="输入食材，用逗号或顿号分隔"><button id="addPantry">＋ 添加</button></div>
+  <div id="pantryList" class="pantryList"></div>
+</div>
+<div class="pantryGroup spiceGroup" id="spiceGroup">
+  <b>调料</b>
+  <div class="pantryAdd"><input id="spiceInput" placeholder="输入调料，用逗号或顿号分隔"><button id="addSpice">＋ 添加</button></div>
+  <div id="spiceList" class="pantryList"></div>
+</div>
+<div class="menuHeading"><h3>今日食谱</h3><button id="refreshMenu" class="softBtn">换一组今日食谱</button></div>
+<div id="dailyMenu" class="dailyMenu"></div>
+</article>
+<article class="card toolView utilityTool" id="whereTool">
+<div class="title">
+<h2>东西在哪</h2>
+<small>长期位置记录</small>
+</div>
+<input id="whereSearch" class="toolSearch" placeholder="搜索物品…">
+<div class="toolForm">
+<input id="whereName" placeholder="物品名称">
+<input id="wherePlace" placeholder="放在哪里">
+<button id="addWhere">添加</button>
+</div>
+<div id="whereList" class="utilityList">
+</div>
+</article>
+<article class="card toolView utilityTool" id="lastTimeTool">
+<div class="title">
+<h2>上次是什么时候？</h2>
+<small>只记录，不催促</small>
+</div>
+<div class="toolForm">
+<input id="lastName" placeholder="记录一件事情">
+<input id="lastDate" type="date">
+<button id="addLast">记录</button>
+</div>
+<div id="lastList" class="utilityList">
+</div>
+</article>
+<div class="toolView" id="debtTool">
+<div class="debtColumns">
+<article class="card debtBoard"><div class="title"><h2>我欠朋友</h2><button data-new-debt="owe">＋ 添加</button></div><div id="oweProjects"></div></article>
+<article class="card debtBoard"><div class="title"><h2>朋友欠我</h2><button data-new-debt="owed">＋ 添加</button></div><div id="owedProjects"></div></article>
+</div>
+</div>
+<article class="card toolView utilityTool" id="forgetTool">
+<div class="title"><h2>今天别忘了</h2><small id="forgetSaved">今天的小便签</small></div>
+<textarea id="forgetEditor" placeholder="一行写一件今天别忘了的事情…"></textarea>
+<p class="tagHint">有内容时，页面右下方会出现可展开的小便签。</p>
+</article>
+</section>
+<section class="page" id="settings">
+<div class="intro">
+<small>SETTINGS</small>
+<h1>设置</h1>
+<p>把界面调成你看着最舒服的样子。</p>
+</div>
+<article class="card profileCard"><img id="profileAvatar" alt="用户头像"><div><b id="profileDisplayName"></b><p id="profileDisplayBio"></p><button id="openProfile">编辑资料</button></div></article>
+<button class="settingsLink card" id="openThemes"><span><b>界面主题</b><small>装饰主题与简约配色</small></span><i>›</i></button>
+<article class="card languageCard">
+<div class="title"><h2>界面语言</h2><small>切换后立即生效</small></div>
+<div class="languageChoices" id="languageChoices">
+<button data-language="zh-CN">简体中文</button>
+<button data-language="zh-TW">繁體中文</button>
+<button data-language="en">English</button>
+</div>
+</article>
+<article class="card login">
+<span>
+<b>跨设备同步</b>
+<small id="syncStatus">正在连接云端…</small>
+</span>
+<a id="syncSignIn" href="/signin-with-chatgpt?return_to=/" target="_top" hidden>登录以同步</a><span id="syncEnabled" hidden>已连接</span>
+</article>
+</section>
+<section class="page" id="profilePage"><div class="scheduleHead"><button id="closeProfile">← 返回</button><div><h1>编辑资料</h1></div></div><article class="card profileEditor"><label class="avatarEdit"><img id="profileEditAvatar" alt="预览头像"><span>更换头像</span><input id="avatarInput" type="file" accept="image/*" hidden></label><label>用户名<input id="profileName" maxlength="40" placeholder="用户名"></label><label>个性签名<textarea id="profileBio" maxlength="160" placeholder="写一句个性签名…"></textarea></label><small id="profileSaved">资料会自动保存</small></article></section>
+<section class="page" id="themesPage">
+<div class="scheduleHead"><button id="closeThemes">← 返回</button><div><small>APPEARANCE</small><h1>界面主题</h1><p>选择装饰主题，或只使用一种简约配色。</p></div></div>
+<article class="card"><div class="title"><h2>装饰主题</h2><small>选择后自动取消纯色</small></div><div class="decorThemes" id="decorThemes"></div></article>
+<article class="card"><div class="title"><h2>简约配色</h2><small>选择后自动关闭装饰主题</small></div><div class="themes" id="themes"></div></article>
+</section>
 </main>
 </div>
-
+<nav id="mobileNav">
+</nav>
 <button id="todayBtn">回到今天</button>
-
-
+<button id="forgetBubble" aria-label="打开今天别忘了">▤</button>
+<div class="overlay" id="forgetPopup"><div class="modal forgetPopupModal"><div class="title"><h2>今天别忘了</h2><button id="closeForgetPopup">✕</button></div><div id="forgetPopupText"></div><button id="editForgetFromPopup">编辑便签</button></div></div>
 <div class="overlay" id="confirm">
 <div class="modal">
 <h2>重要确认</h2>
@@ -172,14 +333,14 @@
 <small>待办完成</small>
 </span>
 <span>
-<b id="rChecks">
+<b id="rFood">
 </b>
-<small>确认完成</small>
+<small>饮食记录</small>
 </span>
 <span>
-<b id="rCarry">
+<b id="rMoney">
 </b>
-<small>物品带齐</small>
+<small>当日支出</small>
 </span>
 </div>
 <p id="rNote">
@@ -198,14 +359,80 @@
 <p class="tagHint">可设置仅当天、每天，或自定义每周生效日期。</p>
 </div>
 </div>
-
-
-<script src="api.js"></script>
+<div class="overlay" id="mealManager">
+<div class="modal mealModal">
+<div class="title">
+<h2>编辑每日餐次</h2>
+<button id="closeMeals">✕</button>
+</div>
+<div id="mealRows">
+</div>
+<button id="newMeal">添加餐次</button>
+<p class="tagHint">餐次名称和数量可自由调整；删除餐次不会删除过去的饮食记录。</p>
+</div>
+</div>
+<div class="overlay" id="toolPicker">
+<div class="modal toolPickerModal">
+<div class="title">
+<h2>切换工具</h2>
+<button id="closeToolPicker">✕</button>
+</div>
+<h3>实用型小工具</h3>
+<div class="toolChoices">
+<button class="toolChoice shoppingChoice" data-tool-choice="shopping">购物清单</button>
+<button class="toolChoice cookChoice" data-tool-choice="cook">今天做什么饭？</button>
+<button class="toolChoice whereChoice" data-tool-choice="where">东西在哪</button>
+<button class="toolChoice lastChoice" data-tool-choice="lasttime">上次是什么时候？</button>
+<button class="toolChoice debtChoice" data-tool-choice="debt">人情账</button>
+<button class="toolChoice forgetChoice" data-tool-choice="forget">今天别忘了</button>
+</div>
+<h3>运气型小工具</h3>
+<div class="toolChoices">
+<button class="toolChoice randomChoice" data-tool-choice="random">吃什么呢</button>
+</div>
+<button id="confirmTool">确定</button>
+</div>
+</div>
+<div class="overlay" id="photoChoice">
+<div class="modal photoModal">
+<div class="title">
+<h2>添加确认照片</h2>
+<button id="closePhotoChoice">✕</button>
+</div>
+<p>为这一次确认留下照片记录。</p>
+<div class="photoActions">
+<button id="takePhoto">拍摄照片</button>
+<button id="uploadPhoto">上传照片</button>
+</div>
+<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+<input id="uploadInput" type="file" accept="image/*" hidden>
+</div>
+</div>
+<div class="overlay" id="assetTrend">
+<div class="modal assetTrendModal">
+<div class="title">
+<div><h2 id="assetTrendTitle">资产走势</h2><small id="assetTrendRange"></small></div>
+<button id="closeAssetTrend">✕</button>
+</div>
+<div class="trendPeriods"><button class="active" data-trend-days="7">近一周</button><button data-trend-days="30">近一个月</button></div>
+<div id="assetTrendLegend" class="assetTrendLegend"></div>
+<div id="assetTrendChart" class="assetTrendChart"></div>
+<div class="trendTableWrap"><table class="trendTable"><thead><tr id="assetTrendHead"><th>日期</th><th>金额</th><th>涨跌</th></tr></thead><tbody id="assetTrendTable"></tbody></table></div>
+</div>
+</div>
+<div class="overlay" id="photoViewer">
+<div class="modal photoModal">
+<div class="title">
+<h2 id="photoTitle">确认照片</h2>
+<button id="closePhotoViewer">✕</button>
+</div>
+<img id="evidenceImage" alt="待确认事项的照片记录">
+<p id="photoTime">
+</p>
+<button id="replacePhoto">重新拍摄或上传</button>
+</div>
+</div>
 <script src="app.js">
 </script>
-<script src="i18n.js"></script>
-
-
-
-
-</body></html>
+</body>
+</html>
