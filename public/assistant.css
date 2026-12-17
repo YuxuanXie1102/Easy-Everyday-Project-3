@@ -1,0 +1,168 @@
+#ee-assistant[hidden] { display:none }
+.ee-assistant-launch,.ee-assistant button { font:inherit; color:inherit; cursor:pointer }
+.ee-assistant-launch {
+  position:fixed; right:24px; bottom:24px; z-index:24; display:flex; align-items:center;
+  gap:8px; padding:10px 16px; min-height:44px; border:1px solid var(--line); border-radius:24px;
+  background:var(--inner); color:var(--text); box-shadow:0 6px 24px #162f251e;
+  font-weight:650;
+}
+.ee-assistant { position:fixed; inset:0; z-index:1000; color:var(--text); pointer-events:none }
+.ee-assistant-shade { display:none; position:absolute; inset:0; background:#1626225c; pointer-events:auto }
+.ee-assistant-panel {
+  position:absolute; inset:0 0 0 auto; width:min(440px,100%); background:var(--bg);
+  box-shadow:-12px 0 40px #162f2533; border-left:1px solid var(--line);
+  display:flex; flex-direction:column; pointer-events:auto;
+  animation:ee-assistant-enter 220ms ease-out both;
+}
+@keyframes ee-assistant-enter { from { transform:translateX(100%) } }
+.ee-assistant-head {
+  padding:14px 16px; display:flex; align-items:center; gap:10px; background:var(--inner);
+  border-bottom:1px solid var(--line); flex:none;
+}
+.ee-assistant-head h2 { font-size:16px; line-height:1.25; margin:0 }
+.ee-assistant-head small { color:var(--text); opacity:.76; font-size:12px }
+.ee-assistant .ee-round {
+  inline-size:44px; block-size:44px; flex:none; display:grid; place-items:center;
+  border-radius:50%; background:var(--inner); border:1px solid var(--line); padding:0;
+}
+.ee-assistant .ee-close { margin-inline-start:auto }
+.ee-icon { width:19px; height:19px; display:block }
+.ee-assistant-avatar {
+  inline-size:30px; block-size:30px; flex:none; display:grid; place-items:center;
+  border-radius:50%; background:var(--card); color:var(--text); font-size:12px; font-weight:700;
+}
+.ee-assistant-avatar img { width:100%; height:100%; object-fit:cover; border-radius:inherit }
+.ee-assistant-thread {
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 14px 16px;
+}
+.ee-message { display:flex; align-items:flex-start; gap:8px; margin:0 0 18px }
+.ee-message-user { flex-direction:row-reverse }
+.ee-message-body { max-width:calc(100% - 38px); min-width:0 }
+.ee-message-user .ee-message-body { max-width:78%; text-align:right }
+.ee-message-name { display:block; font-size:11px; font-weight:650; margin:0 0 5px }
+.ee-bubble { margin:0; padding:9px 12px; background:var(--inner); border-radius:13px; overflow-wrap:anywhere }
+.ee-message-user .ee-bubble { background:var(--card); text-align:left }
+.ee-examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px }
+.ee-assistant .ee-button,.ee-assistant .ee-example {
+  min-height:42px; padding:7px 10px; border:1px solid var(--line); border-radius:10px; background:var(--inner);
+  font-size:13px; font-weight:650;
+}
+.ee-assistant .ee-button-primary,.ee-assistant .ee-send { background:var(--text); color:var(--inner) }
+.ee-assistant .ee-button:disabled { opacity:.53; cursor:default }
+.ee-assistant .ee-cancel { width:100%; margin-top:10px; background:transparent }
+.ee-assistant button:focus-visible,.ee-assistant-launch:focus-visible,.ee-title summary:focus-visible {
+  outline:2px solid var(--accent); outline-offset:2px;
+}
+.ee-card { padding:12px; border:1px solid var(--line); border-radius:13px; width:min(294px,100%); background:var(--card) }
+.ee-card-result { background:color-mix(in srgb,var(--inner) 91%,#748fac) }
+.ee-card-kind { margin:0 0 5px; font-size:11px; font-weight:700 }
+.ee-title { margin:0 0 10px }
+.ee-title summary {
+  list-style:none; display:flex; align-items:flex-start; justify-content:space-between;
+  min-height:30px; gap:4px; cursor:pointer;
+}
+.ee-title summary::-webkit-details-marker { display:none }
+.ee-title-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; font-weight:720; line-height:1.3 }
+.ee-title[open] .ee-title-text { white-space:normal; overflow-wrap:anywhere }
+.ee-title-chevron { flex:none; width:26px; height:26px; display:grid; place-items:center }
+.ee-title[open] .ee-title-chevron { transform:rotate(180deg) }
+.ee-card dl { margin:0; padding-top:8px; border-top:1px solid var(--line); display:grid; gap:8px }
+.ee-card dt { font-size:11px }
+.ee-card dd { font-weight:650; margin:1px 0 0; overflow-wrap:anywhere }
+.ee-card .ee-optional { opacity:.72; font-weight:400 }
+.ee-card .ee-required { color:#a62832 }
+[data-dark=true] .ee-card .ee-required { color:#ff9c9c }
+.ee-card .ee-tag { border-radius:12px; background:var(--inner); padding:2px 8px; font-size:12px }
+.ee-card-hint { margin:8px 0 0; font-size:12px }
+.ee-card-actions { display:flex; justify-content:space-between; gap:8px; margin-top:12px }
+.ee-card-editor label { display:grid; gap:2px; font-size:12px; margin-top:8px }
+.ee-card-editor input { min-width:0; width:100%; border:1px solid var(--line); border-radius:7px; background:var(--inner); padding:6px }
+.ee-composer { flex:none; padding:9px 10px max(9px,env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--inner) }
+.ee-composer-row { display:flex; align-items:center; gap:6px }
+.ee-composer-field { flex:1; min-width:0; display:flex; align-items:center; border:1px solid var(--line); background:var(--bg); border-radius:24px; min-height:44px }
+.ee-composer-field input { width:100%; min-width:0; background:transparent; border:none; padding:0 8px 0 0; font-size:16px; height:42px }
+.ee-composer-field input:focus { outline:none }
+.ee-composer-field:focus-within { outline:2px solid var(--accent) }
+.ee-assistant .ee-attach { border:0; background:transparent; width:40px }
+.ee-compose-note { font-size:12px; margin:0 4px 5px; overflow-wrap:anywhere }
+.ee-compose-note:empty { display:none }
+@media (max-width:780px) {
+  .ee-assistant-launch { position:static; right:auto; bottom:auto; min-width:44px; padding:0 11px; margin-left:auto; margin-right:8px; }
+  .ee-assistant-launch span { display:none }
+  .ee-assistant-shade { display:block }
+  .ee-assistant-panel { width:85%; bottom:auto; top:var(--ee-top,0px); height:var(--ee-height,100dvh); }
+  .ee-assistant.is-keyboard .ee-assistant-panel { padding-bottom:65px }
+  .ee-assistant.is-keyboard .ee-composer { position:fixed; left:0; right:0; bottom:0; width:100vw }
+  .ee-assistant-head { padding:8px 10px }
+  .ee-assistant-thread { padding-inline:10px }
+}
+@media (prefers-reduced-motion:reduce) { .ee-assistant-panel { animation:none } }
+@media (max-width:780px) {
+  .ee-assistant.is-keyboard > .ee-composer {
+    pointer-events:auto; position:fixed; bottom:auto; left:0; right:0; top:var(--ee-composer-top);
+    transform:translateY(-100%); width:100%; padding-bottom:9px;
+  }
+}
+.ee-example-area {
+  margin-top:9px; padding:9px; border:1px solid var(--line);
+  border-radius:12px; background:var(--inner); display:flex; flex-wrap:wrap; gap:6px;
+}
+.ee-example-area .ee-card-hint { margin:0 0 2px; width:100%; }
+.ee-assistant .ee-demo-toggle { background:transparent; border-style:dashed }
+.ee-composer-row { min-width:0 }
+@media (min-width:1000px) {
+  :root { --ee-side-width:clamp(340px,33vw,440px) }
+  .ee-assistant-panel { width:var(--ee-side-width) }
+  body.ee-assistant-open { padding-right:var(--ee-side-width) }
+  body.ee-assistant-open > header { padding-inline:18px }
+  body.ee-assistant-open .shell { grid-template-columns:126px minmax(0,1fr); column-gap:16px; padding-inline:14px }
+  body.ee-assistant-open .hero { grid-template-columns:minmax(0,1fr) }
+}
+@media (min-width:781px) and (max-width:999px) {
+  .ee-assistant-shade { display:block }
+}
+
+.ee-assistant-launch {
+  width:44px;
+  padding:0;
+  justify-content:center;
+  animation:ee-launch-float 3s ease-in-out infinite;
+}
+@keyframes ee-launch-float {
+  50% { transform:translateY(-4px) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ee-assistant-launch { animation:none }
+}
+@media (min-width:781px) {
+  .ee-assistant-panel { box-shadow:-12px 0 48px #162f2533 }
+}
+@media (min-width:781px) and (max-width:999px) {
+  .ee-assistant-shade { display:none }
+}
+.ee-bubble { background:#fff; color:#263e33; white-space:pre-wrap }
+[data-dark=true] .ee-bubble { background:#304439; color:#f2faf5 }
+.ee-message-user .ee-bubble { background:#285641; color:#fff }
+.ee-assistant .ee-attach .ee-icon { width:24px; height:24px; stroke-width:2.2 }
+.ee-composer-field input::placeholder { font-size:14px; color:var(--text); opacity:.62 }
+.ee-compose-example,.ee-chat-date { font-size:12px; opacity:.72 }
+.ee-compose-example { margin:5px 8px 0 }
+.ee-chat-date { display:block; margin:14px 0; text-align:center }
+
+.ee-assistant-launch { width:44px; height:44px; min-width:44px; padding:0; justify-content:center; border:0; border-radius:14px; background:#58a98a; color:white }
+.ee-assistant-launch span { display:none }
+
+.ee-assistant-launch { animation:ee-launch-float 3s ease-in-out infinite }
+@keyframes ee-launch-float { 50% { transform:translateY(-4px) } }
+@media (prefers-reduced-motion:reduce) { .ee-assistant-launch { animation:none } }
+@media (min-width:781px) {
+  .ee-assistant-panel { box-shadow:-12px 0 48px #162f2533 }
+  .ee-assistant-shade { display:none }
+}
+.ee-bubble { background:white; color:#263e33 }
+[data-dark=true] .ee-bubble { background:#304439; color:#f2faf5 }
+.ee-message-user .ee-bubble { background:#285641; color:white }
+.ee-assistant .ee-attach .ee-icon { width:24px; height:24px; stroke-width:2.2 }
+.ee-composer-field input::placeholder { font-size:14px; color:var(--muted) }
+.ee-compose-example { margin:5px 8px 0; font-size:12px; color:var(--muted) }
+.ee-chat-date { display:block; margin:14px 0; text-align:center; font-size:12px; color:var(--muted) }

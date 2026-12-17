@@ -1,5 +1,7 @@
 'use strict';
 
+const { draftTask } = require('./assistant-api.cjs');
+
 // Easy Everyday — PostgreSQL backend (Node.js + Express + Neon)
 const express = require('express');
 const { Pool } = require('pg');
@@ -76,6 +78,11 @@ app.use('/api', (req, res, next) => {
 });
 app.use('/api/evidence', express.raw({ type: 'image/*', limit: '8mb' }));
 app.use('/api', express.json({ limit: '5mb' }));
+
+app.post('/api/assistant/draft', async (req, res) => {
+  const result = await draftTask(req.body, req.ip);
+  res.status(result.status).json(result.body);
+});
 
 // 3. 输入检查：日期、类型和记录内容，错误会返回 400。
 function validDay(day) {

@@ -1,0 +1,411 @@
+(() => {
+  const copy = {
+    en: {
+      demo:'Try example cards', demoIntro:'Examples · no records are saved', demoCompleted:'Example confirmed. No record was saved.', assistant:'Easy Everyday Assistant', preview:'OpenAI · Dated tasks', open:'Open assistant', close:'Close assistant', you:'You',
+      greeting:'What would you like to organize?', placeholder:'Tell me what to do…', voice:'Voice input', attach:'Add photo or file', send:'Send',
+      examples:['Remind me to submit the assignment Friday at 3 PM.','Where are my headphones?','When did I last change the sheets?','Remind me to take the recycling out Friday.'],
+      names:['New to-do','Item location','Last activity','New reminder','Save item location','Log completed activity'],
+      fields:['Date','Time','Label','Last recorded location','Updated','Last done','Remind me on','At','Location','Recorded on','Completed on'],
+      title:['Submit the assignment','Headphones','Change the sheets','Take the recycling out before leaving for the library'],
+      sampleDate:'Fri, Dec 18, 2026', olderDate:'Mon, Dec 14, 2026', location:'Front pocket of your backpack', homework:'Homework', demoTime:'3:00 PM',
+      add:['Add to-do','','','Set reminder','Save location','Log activity'], edit:'Edit', review:'Review changes', cancel:'Cancel request',
+      missing:'Missing', unset:'Not set', ask:'What time should I remind you? You can type, speak, or edit.',
+      need:'A time is required to set this reminder.', saved:'Added to your to-do list.', wait:'Preparing your draft…', error:'Could not reach the assistant. Your message is still here. Try again.', offline:'AI requests are unavailable in this local preview. Your input has been kept.', invalid:'Check the date (YYYY-MM-DD) and time (HH:mm).', attachmentOnly:'Photo and PDF analysis is still a preview. Remove the attachment to send a text request.', canceled:'Request canceled.',
+      voiceNote:'Voice control is shown for layout testing. Try typing instead.', attached:'Selected for preview:', clear:'Remove attachment',
+      titleHint:'Show or hide full title', taskName:'Name',
+    },
+    'zh-CN': {
+      demo:'查看示例卡片', demoIntro:'示例模式 · 不会保存记录', demoCompleted:'示例已确认，未保存记录。', assistant:'轻轻过一天助手', preview:'OpenAI · 日期待办', open:'打开助手', close:'关闭助手', you:'你',
+      greeting:'今天想整理些什么？', placeholder:'输入你想做的事…', voice:'语音输入', attach:'添加照片或文件', send:'发送',
+      examples:['提醒我周五下午三点交作业。','我的耳机放在哪里？','我上次什么时候换床单？','提醒我周五把回收垃圾拿出去。'],
+      names:['新增待办','物品位置','上次活动','新增提醒','保存物品位置','记录已完成事项'],
+      fields:['日期','时间','标签','上次记录的位置','更新于','上次完成','提醒日期','提醒时间','位置','记录日期','完成日期'],
+      title:['交作业','耳机','换床单','去图书馆之前把回收垃圾拿出去'],
+      sampleDate:'2026 年 12 月 18 日（周五）', olderDate:'2026 年 12 月 14 日（周一）', location:'背包前袋', homework:'作业', demoTime:'15:00',
+      add:['添加待办','','','设置提醒','保存位置','记录活动'], edit:'编辑', review:'核对修改', cancel:'取消请求',
+      missing:'缺少信息', unset:'未设置', ask:'几点提醒你？可以打字、说话，或点编辑补上。',
+      need:'设置提醒需要填写时间。', saved:'已添加到待办列表。', wait:'正在整理待办…', error:'暂时无法连接助手，原输入已保留，请重试。', offline:'当前本地预览无法调用 AI，原输入已保留。', invalid:'请核对日期（YYYY-MM-DD）和时间（HH:mm）。', attachmentOnly:'照片和 PDF 分析还在预览阶段，移除附件后可发送文字。', canceled:'已取消请求。',
+      voiceNote:'这里先展示语音入口，可以先用打字试用。', attached:'已选作预览：', clear:'移除附件',
+      titleHint:'展开或收起完整标题', taskName:'名称',
+    },
+    'zh-TW': {
+      demo:'查看示例卡片', demoIntro:'示例模式 · 不會儲存記錄', demoCompleted:'示例已確認，未儲存記錄。', assistant:'輕輕過一天助手', preview:'OpenAI · 日期待辦', open:'開啟助手', close:'關閉助手', you:'你',
+      greeting:'今天想整理些什麼？', placeholder:'輸入你想做的事…', voice:'語音輸入', attach:'加入照片或檔案', send:'傳送',
+      examples:['提醒我週五下午三點交作業。','我的耳機放在哪裡？','我上次什麼時候換床單？','提醒我週五把回收垃圾拿出去。'],
+      names:['新增待辦','物品位置','上次活動','新增提醒','儲存物品位置','記錄已完成事項'],
+      fields:['日期','時間','標籤','上次記錄的位置','更新於','上次完成','提醒日期','提醒時間','位置','記錄日期','完成日期'],
+      title:['交作業','耳機','換床單','去圖書館之前把回收垃圾拿出去'],
+      sampleDate:'2026 年 12 月 18 日（週五）', olderDate:'2026 年 12 月 14 日（週一）', location:'背包前袋', homework:'作業', demoTime:'15:00',
+      add:['新增待辦','','','設定提醒','儲存位置','記錄活動'], edit:'編輯', review:'核對修改', cancel:'取消請求',
+      missing:'缺少資訊', unset:'未設定', ask:'幾點提醒你？可以打字、說話，或點編輯補上。',
+      need:'設定提醒需要填寫時間。', saved:'已新增至待辦清單。', wait:'正在整理待辦…', error:'暫時無法連線助手，原輸入已保留，請再試一次。', offline:'目前的本機預覽無法呼叫 AI，原輸入已保留。', invalid:'請核對日期（YYYY-MM-DD）和時間（HH:mm）。', attachmentOnly:'照片及 PDF 分析仍在預覽階段，移除附件後即可傳送文字。', canceled:'已取消請求。',
+      voiceNote:'這裡先展示語音入口，可以先用打字試用。', attached:'已選作預覽：', clear:'移除附件',
+      titleHint:'展開或收合完整標題', taskName:'名稱',
+    },
+  };
+  const paths = {
+    sparkle:'<path d="M12 2a10 10 0 0 0 10 10 10 10 0 0 0-10 10A10 10 0 0 0 2 12 10 10 0 0 0 12 2Z"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>', add:'<path d="M12 5v14M5 12h14"/>',
+    send:'<path d="M12 20V4m-6 6 6-6 6 6"/>', down:'<path d="m6 9 6 6 6-6"/>',
+    mic:'<rect x="9" y="3" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  };
+  const icon = name => `<svg class="ee-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+  const ui = () => copy[document.documentElement.lang] || copy['zh-CN'];
+  const node = (tag, className, value) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (value != null) el.textContent = value;
+    return el;
+  };
+
+  const launch = node('button', 'ee-assistant-launch');
+  launch.type = 'button';
+  launch.dataset.eeAssistantUi = '';
+  launch.setAttribute('aria-controls','ee-assistant');
+  launch.setAttribute('aria-expanded','false');
+  const root = node('div', 'ee-assistant');
+  root.id = 'ee-assistant';
+  root.dataset.eeAssistantUi = '';
+  root.hidden = true;
+  root.innerHTML = `
+    <div class="ee-assistant-shade"></div>
+    <aside class="ee-assistant-panel" aria-labelledby="ee-assistant-heading">
+      <div class="ee-assistant-head">
+        <span class="ee-assistant-avatar">${icon('sparkle')}</span>
+        <div><h2 id="ee-assistant-heading"></h2><small data-copy="preview"></small></div>
+        <button class="ee-round ee-close" type="button">${icon('close')}</button>
+      </div>
+      <div class="ee-assistant-thread" role="log" aria-label="Assistant conversation"></div>
+      <form class="ee-composer">
+        <div class="ee-compose-note" role="status"></div>
+        <div class="ee-composer-row">
+          <button class="ee-round ee-voice" type="button">${icon('mic')}</button>
+          <div class="ee-composer-field">
+            <button class="ee-round ee-attach" type="button">${icon('add')}</button>
+            <input class="ee-message-input" type="text" autocomplete="off" maxlength="500">
+          </div>
+          <button class="ee-round ee-send" type="submit">${icon('send')}</button>
+        </div>
+        <p class="ee-compose-example"></p>
+        <input class="ee-attachment" type="file" accept="image/*,.pdf" hidden>
+      </form>
+    </aside>`;
+  document.body.append(root);
+  const get = selector => root.querySelector(selector);
+  const panel = get('.ee-assistant-panel');
+  const thread = get('.ee-assistant-thread');
+  const composer = get('.ee-composer');
+  const input = get('.ee-message-input');
+  const attachment = get('.ee-attachment');
+  const note = get('.ee-compose-note');
+  const mobile = matchMedia('(max-width:780px)');
+  const historyKey = 'easy-everyday-assistant-history-v1';
+  let messages = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    if (Array.isArray(stored)) messages = stored.filter(entry => Number.isFinite(entry?.sentAt));
+  } catch {}
+  let pending = messages.findLast(entry => entry.live && !entry.status) ?? null;
+  function saveHistory() {
+    try { localStorage.setItem(historyKey, JSON.stringify(messages)); }
+    catch {}
+  }
+  let selectedFile = null;
+  let sending = false;
+  let exampleMode = false;
+
+  function updateViewport() {
+    const viewport = window.visualViewport;
+    const height = viewport?.height ?? window.innerHeight;
+    const top = viewport?.offsetTop ?? 0;
+    const keyboard = mobile.matches && window.innerHeight - height > 100;
+    root.style.setProperty('--ee-height', `${height}px`);
+    root.style.setProperty('--ee-top', `${top}px`);
+    root.style.setProperty('--ee-composer-top', `${top + height}px`);
+    root.classList.toggle('is-keyboard', keyboard);
+    if (keyboard) root.append(composer);
+    else if (composer.parentNode !== panel) panel.append(composer);
+    if (keyboard) thread.scrollTop = thread.scrollHeight;
+  }
+  window.visualViewport?.addEventListener('resize', updateViewport);
+  window.visualViewport?.addEventListener('scroll', updateViewport);
+  mobile.addEventListener('change', () => { placeLaunch(); updateViewport(); });
+
+  function placeLaunch() {
+    if (mobile.matches) document.querySelector('#dark').before(launch);
+    else document.body.append(launch);
+  }
+  function button(label, action, variant = '') {
+    const el = node('button', `ee-button ${variant}`, label);
+    el.type = 'button';
+    el.onclick = action;
+    return el;
+  }
+  function message(role) {
+    const c = ui();
+    const isUser = role === 'user';
+    const container = node('div', `ee-message ee-message-${role}`);
+    const profileName = document.querySelector('#profileName')?.value.trim();
+    const avatar = node('span', 'ee-assistant-avatar', isUser ? (profileName?.[0] || c.you[0]) : '✦');
+    avatar.setAttribute('aria-hidden','true');
+    const profileImage = document.querySelector('#profileAvatar')?.getAttribute('src');
+    if (isUser && profileImage) {
+      const img = node('img');
+      img.src = profileImage;
+      img.alt = '';
+      avatar.replaceChildren(img);
+    }
+    const body = node('div', 'ee-message-body');
+    body.append(node('span', 'ee-message-name', isUser ? (profileName || c.you) : c.assistant));
+    container.append(avatar, body);
+    thread.append(container);
+    return body;
+  }
+  function setTitle(card, title) {
+    const wrap = node('details', 'ee-title');
+    const summary = node('summary');
+    summary.title = ui().titleHint;
+    const value = node('span', 'ee-title-text', title);
+    const chevron = node('span', 'ee-title-chevron');
+    chevron.innerHTML = icon('down');
+    summary.append(value, chevron);
+    wrap.append(summary);
+    card.append(wrap);
+    requestAnimationFrame(() => {
+      if (value.scrollWidth <= value.clientWidth) {
+        value.style.whiteSpace = 'normal';
+        wrap.replaceWith(value);
+      }
+    });
+  }
+  function fieldsFor(draft) {
+    const c = ui();
+    const date = draft.live ? draft.date : (draft.date ?? c.sampleDate);
+    const older = draft.date ?? c.olderDate;
+    switch (draft.kind) {
+      case 0: return [[0,date,'date'],[1,draft.time,'time'],[2,draft.live ? draft.label : (draft.label ?? c.homework),'label']];
+      case 1: return [[3,draft.location ?? c.location,'location'],[4,older,'date']];
+      case 2: return [[5,older,'date']];
+      case 3: return [[6,date,'date'],[7,draft.time,'time']];
+      case 4: return [[8,draft.location ?? c.location,'location'],[9,date,'date']];
+      case 5: return [[10,date,'date']];
+    }
+  }
+  function renderCard(body, draft) {
+    const c = ui();
+    const result = draft.kind === 1 || draft.kind === 2;
+    const missing = draft.kind === 3 && !draft.time;
+    const title = draft.title ?? c.title[draft.kind === 4 ? 1 : draft.kind === 5 ? 2 : draft.kind];
+    const card = node('section', `ee-card${result ? ' ee-card-result' : ''}`);
+    card.append(node('p','ee-card-kind',c.names[draft.kind]));
+    setTitle(card, title);
+    const fields = fieldsFor(draft);
+    if (draft.editing) {
+      const editor = node('div', 'ee-card-editor');
+      const inputs = new Map();
+      for (const [label,value,key] of [[c.taskName,title,'title'], ...fields.map(([i,v,k]) => [c.fields[i],v,k])]) {
+        const wrap = node('label','',label);
+        const field = node('input');
+        field.value = value ?? '';
+        if (key === 'date' || key === 'time') field.type = key;
+        field.maxLength = 240;
+        wrap.append(field);
+        editor.append(wrap);
+        inputs.set(key, field);
+      }
+      editor.append(button(c.review, () => {
+        const values = Object.fromEntries([...inputs].map(([key,field]) => [key,field.value.trim()]));
+        if (!values.title) { inputs.get('title').focus(); return; }
+        values.date ||= window.easyEverydayAssistant.selectedDay();
+        values.label ||= window.easyEverydayAssistant.selectedLabel();
+        if (values.date) {
+          const date = new Date(values.date + 'T00:00:00Z');
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(values.date) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== values.date) {
+            note.textContent = c.invalid; inputs.get('date').focus(); return;
+          }
+        }
+        if (values.time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(values.time)) {
+          note.textContent = c.invalid; inputs.get('time').focus(); return;
+        }
+        Object.assign(draft,values); note.textContent = '';
+        draft.editing = false;
+        render();
+      }, 'ee-button-primary'));
+      card.append(editor);
+    } else {
+      const list = node('dl');
+      for (const [index,value,key] of fields) {
+        const group = node('div');
+        const required = missing && key === 'time';
+        const val = node('dd', required ? 'ee-required' : (!value ? 'ee-optional' : ''));
+        let display = value;
+        if (draft.live && key === 'date' && value) {
+          display = new Intl.DateTimeFormat(document.documentElement.lang, {
+            dateStyle:'full',timeZone:'UTC'
+          }).format(new Date(value + 'T00:00:00Z'));
+        }
+        if (draft.live && key === 'label' && value) {
+          const names = { 作业:['Homework','作業'], 商务:['Business','商務'], 日常:['Daily','日常'], 预约:['Appointment','預約'], 其他:['Other','其他'] };
+          display = document.documentElement.lang === 'zh-CN' ? value : (names[value]?.[document.documentElement.lang === 'en' ? 0 : 1] || value);
+        }
+        const valueLabel = node('span', key === 'label' && display ? 'ee-tag' : '', required ? `! ${c.missing}` : (display || c.unset));
+        val.append(valueLabel);
+        if (required) valueLabel.title = c.need;
+        group.append(node('dt','',c.fields[index]),val);
+        list.append(group);
+      }
+      card.append(list);
+      if (missing && !draft.status) {
+        card.append(node('p','ee-card-hint',c.ask),node('p','ee-card-hint',c.need));
+      }
+      if (!result && !draft.status) {
+        const actions = node('div','ee-card-actions');
+        const confirm = button(c.add[draft.kind], () => finish(draft,'saved'), 'ee-button-primary');
+        confirm.disabled = missing;
+        actions.append(button(c.edit, () => { draft.editing = true; render(); thread.querySelector('.ee-card-editor input')?.focus(); }),confirm);
+        card.append(actions);
+      }
+    }
+    body.append(card);
+    if (draft.status) body.append(node('p','ee-card-hint',c[draft.status]));
+    if (!result && !draft.status) body.append(button(c.cancel, () => finish(draft,'canceled'),'ee-cancel'));
+  }
+  function finish(draft, status) {
+    if (draft.status || (sending && status === 'saved')) return;
+    if (status === 'saved' && draft.live && !window.easyEverydayAssistant?.addConfirmedTask(draft)) {
+      note.textContent = ui().invalid;
+      return;
+    }
+    draft.status = status === 'saved' && !draft.live ? 'demoCompleted' : status;
+    draft.editing = false;
+    if (pending === draft) pending = null;
+    saveHistory();
+    render();
+  }
+  function render() {
+    const c = ui();
+    const scroll = thread.scrollTop;
+    thread.replaceChildren();
+    const intro = message('assistant');
+    intro.append(node('p','ee-bubble',c.greeting));
+    const dateFormat = new Intl.DateTimeFormat(document.documentElement.lang || 'zh-CN', {dateStyle:'long'});
+    let previousDate;
+    for (const entry of messages) {
+      const date = dateFormat.format(entry.sentAt);
+      if (date !== previousDate) {
+        const separator = node('time','ee-chat-date',date);
+        separator.dateTime = new Date(entry.sentAt).toISOString();
+        thread.append(separator);
+        previousDate = date;
+      }
+      if (entry.request != null) message('user').append(node('p','ee-bubble',entry.request));
+      else if (entry.reply != null) message('assistant').append(node('p','ee-bubble',entry.reply));
+      else renderCard(message('assistant'), entry);
+    }
+    thread.scrollTop = scroll;
+  }
+
+  async function send(request) {
+    if (sending || !request) return;
+    if (selectedFile) { note.textContent = ui().attachmentOnly; return; }
+    sending = true;
+    const sendButton = get('.ee-send');
+    sendButton.disabled = true;
+    note.textContent = ui().wait;
+    const prior = pending;
+    try {
+      const response = await fetch('/api/assistant/draft', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          message:request, locale:document.documentElement.lang,
+          timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+          labels:window.easyEverydayAssistant.labels(), draft:prior,
+        }),
+      });
+      if (!response.ok) throw new Error(response.status === 503 ? 'offline' : 'request failed');
+      const result = await response.json();
+      const sentAt = Date.now();
+      messages.push({request, sentAt});
+      if (result.kind === 'clarify') {
+        messages.push({reply:result.question, sentAt});
+      } else {
+        const next = {kind:0, live:true, sentAt, title:result.title, date:result.date ?? window.easyEverydayAssistant.selectedDay(), time:result.time, label:result.label ?? window.easyEverydayAssistant.selectedLabel()};
+        if (prior && prior === pending && !prior.status) {
+          const index = messages.indexOf(prior);
+          if (index !== -1) messages.splice(index,1);
+        }
+        pending = next;
+        messages.push(next);
+      }
+      saveHistory();
+      note.textContent = '';
+      input.value = '';
+      input.blur();
+      render();
+      thread.scrollTop = thread.scrollHeight;
+    } catch (error) {
+      input.value = request;
+      note.textContent = error.message === 'offline' ? ui().offline : ui().error;
+    } finally {
+      sending = false;
+      sendButton.disabled = false;
+    }
+  }
+  function applyCopy() {
+    const c = ui();
+    launch.innerHTML = icon('sparkle');
+    launch.setAttribute('aria-label',c.open);
+    get('#ee-assistant-heading').textContent = c.assistant;
+    get('[data-copy="preview"]').textContent = c.preview;
+    for (const [selector,key] of [['.ee-close','close'],['.ee-voice','voice'],['.ee-attach','attach'],['.ee-send','send']]) {
+      get(selector).setAttribute('aria-label',c[key]);
+      get(selector).title = c[key];
+    }
+    thread.setAttribute('aria-label',c.assistant);
+    get('.ee-compose-example').textContent = ({
+      en:'Try typing “Remind me to do something at a specific time.”',
+      'zh-CN':'试试说：下周三晚上换床单',
+      'zh-TW':'試試說：下週三晚上換床單',
+    })[document.documentElement.lang] ?? c.placeholder;
+    input.placeholder = c.placeholder;
+    input.setAttribute('aria-label',c.placeholder);
+    if (!root.hidden) render();
+  }
+  function close() {
+    input.blur();
+    root.hidden = true;
+    document.body.classList.remove('ee-assistant-open');
+    launch.setAttribute('aria-expanded','false');
+    launch.focus();
+  }
+  launch.onclick = () => {
+    root.hidden = false;
+    document.body.classList.add('ee-assistant-open');
+    launch.setAttribute('aria-expanded','true');
+    updateViewport();
+    render();
+    thread.scrollTop = thread.scrollHeight;
+    get('.ee-close').focus();
+  };
+  get('.ee-close').onclick = close;
+  get('.ee-assistant-shade').onclick = () => { if (mobile.matches) close(); };
+  root.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+  root.querySelector('.ee-voice').onclick = () => { note.textContent = ui().voiceNote; };
+  root.querySelector('.ee-attach').onclick = () => attachment.click();
+  attachment.onchange = () => {
+    selectedFile = attachment.files[0] || null;
+    note.replaceChildren();
+    if (selectedFile) note.append(document.createTextNode(`${ui().attached} ${selectedFile.name} `),
+      button(ui().clear, () => { selectedFile = null; attachment.value = ''; note.replaceChildren(); }));
+  };
+  composer.onsubmit = event => { event.preventDefault(); send(input.value.trim()); };
+  let renderedLanguage = document.documentElement.lang;
+  new MutationObserver(() => {
+    if (document.documentElement.lang === renderedLanguage) return;
+    renderedLanguage = document.documentElement.lang;
+    applyCopy();
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  placeLaunch();
+  applyCopy();
+})();
