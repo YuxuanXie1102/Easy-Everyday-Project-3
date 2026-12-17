@@ -317,7 +317,7 @@
     const copy = operationCopy();
     const sentAt = Date.now();
     const entry = {...result, action:result.kind, sentAt};
-    if (entry.section === 'language' && entry.action === 'update') return entry;
+    if (entry.section === 'label' || (entry.section === 'language' && entry.action === 'update')) return entry;
     if (entry.action === 'create') {
       if (!['asset','location','lastTime'].includes(entry.section) || !entry.title) return entry;
       const existing = window.easyEverydayAssistant.records(entry.section,null)
@@ -361,7 +361,111 @@
     return entry;
   }
 
+  function renderLabelOperation(body, entry, onAdvance) {
+    const copy = operationCopy();
+    const lang = document.documentElement.lang;
+    const words = ({
+      en:{scope:'Which labels do you want to manage?',todo:'Dated tasks',expense:'Expenses',name:'Label name',old:'Existing label',rename:'New name',review:'Review',yes:'Yes',no:'No',color:'Color',empty:'No records use this label.',warn:'Deleting this label will also permanently delete the following records.',updated:'The label or its records changed. Review the updated list before confirming.',confirm:verb=>verb+' this label?',none:'Choose a label',duplicate:'That label already exists.',notFound:'That label was not found. Choose it below.',limit:'This list has reached its label limit.'},
+      'zh-CN':{scope:'你想管理哪个分区的标签？',todo:'日期待办',expense:'记账',name:'标签名称',old:'现有标签',rename:'新名称',review:'预览',yes:'是的',no:'不是',color:'颜色',empty:'这个标签下没有记录。',warn:'删除标签会同时永久删除以下记录。',updated:'标签或记录有变化，请重新确认下面的列表。',confirm:verb=>'确认'+verb+'这个标签吗？',none:'选择标签',duplicate:'这个标签已存在。',notFound:'没有找到这个标签，请从下方选择。',limit:'这个分区的标签数量已达上限。'},
+      'zh-TW':{scope:'你想管理哪個分區的標籤？',todo:'日期待辦',expense:'記帳',name:'標籤名稱',old:'現有標籤',rename:'新名稱',review:'預覽',yes:'是的',no:'不是',color:'顏色',empty:'這個標籤下沒有記錄。',warn:'刪除標籤會同時永久刪除以下記錄。',updated:'標籤或記錄有變化，請重新確認下方清單。',confirm:verb=>'確認'+verb+'這個標籤嗎？',none:'選擇標籤',duplicate:'這個標籤已存在。',notFound:'找不到這個標籤，請從下方選擇。',limit:'這個分區的標籤數量已達上限。'},
+    })[lang] || {scope:'你想管理哪个分区的标签？',todo:'日期待办',expense:'记账'};
+    const card = node('div','ee-card ee-operation ee-operation-' + entry.action);
+    const advance = status => {
+      entry.status = status;
+      if (onAdvance) onAdvance();
+      else { saveHistory(); render(); }
+    };
+    body.append(card);
+    card.append(node('strong','ee-operation-title',copy.actions[entry.action]));
+    if (entry.status) {
+      card.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : ui().canceled));
+      return;
+    }
+    if (!entry.labelScope) {
+      card.append(node('p','ee-bubble',words.scope));
+      const choices = node('div','ee-card-actions');
+      for (const scope of ['todo','expense']) choices.append(button(words[scope],()=>{
+        entry.labelScope = scope;
+        saveHistory(); render();
+      }));
+      card.append(choices);
+    } else {
+      const plan = window.easyEverydayAssistant.labelPlan(entry);
+      card.append(node('p','',words[entry.labelScope]));
+      if (entry.action === 'read') {
+        const list = node('ul','ee-operation-results');
+        for (const tag of plan.labels || []) list.append(node('li','',tag.name));
+        card.append(list);
+        if (onAdvance) card.append(button(words.review,()=>advance('saved')));
+        return;
+      }
+      const preview = node('div','ee-card-editor');
+      if (entry.labelChanged) preview.append(node('p','ee-card-hint',words.updated));
+      if (plan.error || entry.labelEditing) {
+        if (words[plan.error]) preview.append(node('p','ee-card-hint',words[plan.error]));
+        let target, name;
+        if (entry.action !== 'create') {
+          const field = node('label','',words.old);
+          target = node('select');
+          const empty = node('option','',words.none);
+          empty.value = '';
+          target.append(empty);
+          for (const label of (plan.labels || window.easyEverydayAssistant.labelPlan({...entry,action:'read'}).labels)) {
+            const option = node('option','',label.name);
+            option.value = label.name;
+            target.append(option);
+          }
+          target.value = plan.oldName || entry.target || '';
+          field.append(target);
+          preview.append(field);
+        }
+        if (entry.action !== 'delete') {
+          const field = node('label','',entry.action === 'update' ? words.rename : words.name);
+          name = node('input');
+          name.maxLength = 64;
+          name.value = entry.title || '';
+          field.append(name);
+          preview.append(field);
+        }
+        preview.append(button(words.review,()=>{
+          if (target) entry.target = target.value;
+          if (name) entry.title = name.value.trim();
+          entry.labelEditing = false;
+          saveHistory(); render();
+        }));
+      } else {
+        preview.append(node('p','ee-bubble',words.confirm(copy.actions[entry.action])));
+        const line = node('p','ee-label-preview');
+        const swatch = node('i','ee-label-swatch');
+        swatch.style.backgroundColor = plan.color;
+        line.append(swatch,document.createTextNode(entry.action==='update' ? plan.oldName+' → '+plan.newName : plan.oldName || plan.newName));
+        preview.append(line);
+        if (entry.action === 'delete') {
+          preview.append(node('p','ee-card-hint',plan.affected.length ? words.warn : words.empty));
+          if (plan.affected.length) {
+            const list = node('ol','ee-operation-results ee-label-affected');
+            for (const record of plan.affected) list.append(node('li','',[
+              record.title,record.date,record.amount==null ? null : formatAmount(record.amount),
+            ].filter(Boolean).join(' · ')));
+            preview.append(list);
+          }
+        }
+        const actions = node('div','ee-card-actions');
+        actions.append(button(ui().edit,()=>{entry.labelEditing=true;render()}),
+          button(words.yes,()=>{
+            if (entry.status) return;
+            if (window.easyEverydayAssistant.applyLabel(entry,plan)) advance('saved');
+            else { entry.labelChanged=true;saveHistory();render(); }
+          },'ee-button ee-button-primary'));
+        preview.append(actions);
+      }
+      card.append(preview);
+    }
+    body.append(button(words.no,()=>advance('canceled'),'ee-cancel'));
+  }
+
   function renderOperation(body, entry, onAdvance = null) {
+    if (entry.section === 'label') { renderLabelOperation(body,entry,onAdvance); return; }
     const outside = body;
     const copy = operationCopy();
     const card = node('div', 'ee-card ee-operation ee-operation-' + entry.action);

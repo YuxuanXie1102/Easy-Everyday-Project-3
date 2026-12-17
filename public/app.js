@@ -354,7 +354,91 @@
     renderSchedule();
     return true;
   }
+  function labelColorForNewTag(tags) {
+    const palette = ['#d7b337','#d36961','#55a99e','#a87758','#95ad57','#74808e',
+      '#c49742','#6292ab','#9d76b7','#c9759c','#d98b5e','#789b72','#8e8e8e'];
+    const hue = color => {
+      if (!/^#[a-f0-9]{6}$/i.test(color)) return null;
+      const [r,g,b] = color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
+      const max = Math.max(r,g,b), min = Math.min(r,g,b), delta = max-min;
+      if (delta < 18) return null;
+      return ((max===r ? (g-b)/delta : max===g ? 2+(b-r)/delta : 4+(r-g)/delta)*60+360)%360;
+    };
+    const used = tags.map(([,color])=>color.toLowerCase());
+    const hues = used.map(hue).filter(value=>value!==null);
+    const score = color => {
+      const angle = hue(color);
+      if (angle===null) return used.some(color=>hue(color)===null) ? 0 : 45;
+      return hues.length ? Math.min(...hues.map(h=>Math.min(Math.abs(h-angle),360-Math.abs(h-angle)))) : 180;
+    };
+    return palette.filter(color=>!used.includes(color)).sort((a,b)=>score(b)-score(a))[0] ??
+      Array.from({length:256},(_,i)=>'#b3' + i.toString(16).padStart(2,'0') + '68').find(color=>!used.includes(color)) ??
+      '#8da17e';
+  }
+
+  function assistantLabelPlan(operation) {
+    const {action,labelScope:scope,title,target} = operation;
+    if (!['todo','expense'].includes(scope)) return {error:'scope'};
+    const tags = scope==='todo' ? todoCats : cats;
+    const field = scope==='todo' ? 'todos' : 'expenses';
+    const normalize = value=>String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
+    const labels = tags.map(([name,color])=>({name,color}));
+    if (action==='read') return {scope,action,labels};
+    const newName = String(title || '').trim();
+    const priorName = String(target || '').trim();
+    if ((action==='create' || action==='update') && (!newName || newName.length>64)) return {error:'name',labels};
+    if ((action==='delete' || action==='update') && !priorName) return {error:'target',labels};
+    const selector = scope==='todo' ? '[data-todo-cat]' : '[data-ecat]';
+    const visibleLabels = [...document.querySelectorAll(selector)];
+    const old = tags.find(([name])=>normalize(name)===normalize(priorName)) || tags.find(([name])=>
+      visibleLabels.some(button=>(button.dataset.todoCat || button.dataset.ecat)===name && normalize(button.textContent)===normalize(priorName)));
+    if (action!=='create' && !old) return {error:'notFound',labels};
+    if (action!=='delete' && tags.some(([name])=>name!==old?.[0] && normalize(name)===normalize(newName))) return {error:'duplicate',labels};
+    if (action==='create' && tags.length>=80) return {error:'limit',labels};
+    const affected = old ? Object.entries(store).sort(([a],[b])=>a.localeCompare(b)).flatMap(([date,data])=>
+      (data[field] || []).filter(item=>(item.cat || (scope==='todo' ? '日常' : ''))===old[0]).map(item=>({
+        date,id:item.id,title:scope==='todo' ? item.text : item.merchant || item.note || old[0],
+        amount:scope==='expense' ? item.amount : null,
+      }))) : [];
+    return {action,scope,oldName:old?.[0] || '',newName,color:old?.[1] || labelColorForNewTag(tags),affected};
+  }
+
+  function applyAssistantLabel(operation,preview) {
+    const plan = assistantLabelPlan(operation);
+    if (plan.error || JSON.stringify(plan)!==JSON.stringify(preview) || !['create','update','delete'].includes(plan.action)) return false;
+    const {action,scope,oldName,newName,color,affected} = plan;
+    const tags = scope==='todo' ? todoCats : cats;
+    const field = scope==='todo' ? 'todos' : 'expenses';
+    if (action==='create') tags.push([newName,color]);
+    else {
+      const index = tags.findIndex(([name])=>name===oldName);
+      if (action==='update') tags[index]=[newName,color];
+      else {
+        tags.splice(index,1);
+        delete extra.archivedColors[scope]?.[oldName];
+      }
+      const affectedDays = new Map();
+      for (const item of affected) {
+        if (!affectedDays.has(item.date)) affectedDays.set(item.date,new Set());
+        affectedDays.get(item.date).add(item.id);
+      }
+      for (const [date,ids] of affectedDays) {
+        if (action==='delete') store[date][field]=store[date][field].filter(item=>!ids.has(item.id));
+        else for (const item of store[date][field]) if (ids.has(item.id)) item.cat=newName;
+      }
+    }
+    if (scope==='todo' && !tags.some(([name])=>name===todoCat)) todoCat=action==='update' ? newName : tags[0]?.[0] || '';
+    if (scope==='expense' && !tags.some(([name])=>name===expenseCat)) expenseCat=action==='update' ? newName : tags[0]?.[0] || '';
+    save();
+    saveExtra();
+    render();
+    if ($('#tagManager').classList.contains('open')) renderTagManager();
+    return true;
+  }
+
   window.easyEverydayAssistant = Object.freeze({
+    labelPlan:assistantLabelPlan,
+    applyLabel:applyAssistantLabel,
     importTimetable:importAssistantTimetable,
     setLanguage:setInterfaceLanguage,
     records: assistantRecords,
@@ -382,7 +466,7 @@
 
   function renderTodos() {
     ensureReminders();
-    $('#todoCats').innerHTML=todoCats.map(([n,c])=>`<button class="${n===todoCat?'active':''}" style="--tag:${c}" data-todo-cat="${n}"><i></i>${n}</button>`).join('')+'<button class="addTag" data-add-tag="todo">编辑标签</button>';
+    $('#todoCats').innerHTML=todoCats.map(([n,c])=>`<button class="${n===todoCat?'active':''}" style="--tag:${c}" data-todo-cat="${esc(n)}"><i></i>${esc(n)}</button>`).join('')+'<button class="addTag" data-add-tag="todo">编辑标签</button>';
     $$('[data-todo-cat]').forEach(b=>b.onclick=()=>{todoCat=b.dataset.todoCat;renderTodos()});
     $('#todos').innerHTML = day().todos.length ? day().todos.map(t=>{const cat=t.cat||'日常',color=colorFor('todo',cat,todoCats);return `<div class="row ${t.done?'done':''}"><button class="tick" data-tick="${t.id}">${t.done?icons.check:''}</button>${label(cat,color)}<span>${esc(t.text)}</span><button class="del" data-del-todo="${t.id}">${icons.trash}</button></div>`}).join('') : '<p class="empty">这一天还没有特定待办。</p>';
     $$('[data-tick]').forEach(b=>b.onclick=()=>{const t=day().todos.find(x=>x.id===b.dataset.tick);t.done=!t.done;if(t.reminderId&&t.done){const x=extra.lastTimes.find(v=>v.id===t.reminderId);if(x){x.date=selected;x.nextDue=datePlus(selected,x.intervalDays);saveExtra()}}save();render()});
@@ -458,11 +542,11 @@
   const expenseMonth=()=>selected.slice(0,7);
   const monthExpenses=()=>expenseEntries().filter(x=>x.date.startsWith(expenseMonth())).sort((a,b)=>b.date.localeCompare(a.date));
   function renderExpenses(){
-    $('#expenseCats').innerHTML=cats.map(([n,c])=>`<button class="${n===expenseCat?'active':''}" style="--tag:${c}" data-ecat="${n}"><i></i>${n}</button>`).join('')+'<button class="addTag" data-add-tag="expense">编辑标签</button>';
+    $('#expenseCats').innerHTML=cats.map(([n,c])=>`<button class="${n===expenseCat?'active':''}" style="--tag:${c}" data-ecat="${esc(n)}"><i></i>${esc(n)}</button>`).join('')+'<button class="addTag" data-add-tag="expense">编辑标签</button>';
     const entries=monthExpenses(),sums=Object.fromEntries(cats.map(([n])=>[n,0]));entries.forEach(x=>sums[x.cat]=(sums[x.cat]||0)+x.amount);const total=Object.values(sums).reduce((a,b)=>a+b,0);
     let cursor=0,parts=[];cats.forEach(([n,c])=>{const end=cursor+(total?sums[n]/total*360:0);if(end>cursor)parts.push(`${c} ${cursor}deg ${end}deg`);cursor=end});
     $('#donut').style.background=parts.length?`conic-gradient(${parts.join(',')})`:'var(--inner)'; $('#donutSum').textContent=`¥${total.toFixed(2)}`;$('#expenseSum').textContent=`${expenseMonth()} · 共 ${entries.length} 笔`;
-    $('#legend').innerHTML=cats.map(([n,c])=>`<span><i style="background:${c}"></i>${n}<b>¥${sums[n].toFixed(2)}</b></span>`).join('');
+    $('#legend').innerHTML=cats.map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}<b>¥${sums[n].toFixed(2)}</b></span>`).join('');
     $('#expenses').innerHTML=entries.map(x=>`<div class="row expenseRow" data-exp-row="${x.id}"><div class="expenseView">${label(x.cat,colorFor('expense',x.cat,cats))}<div class="expenseDescription"><b class="expenseMerchant">${esc(x.merchant||'未填写商户')}</b><small class="expenseNote">${esc(x.note||'—')}</small></div><small class="expenseDate">${esc(x.date)}</small><b class="expenseAmount">¥${Number(x.amount).toFixed(2)}</b><button class="expenseEdit" data-edit-exp="${x.id}">编辑</button><button class="del" data-del-exp="${x.id}" aria-label="删除">${icons.trash}</button></div><div class="inlineEdit" hidden><input data-exp-amount="${x.id}" type="number" min="0" step="0.01" value="${x.amount}" aria-label="金额"><input data-exp-merchant="${x.id}" value="${esc(x.merchant||'')}" placeholder="商户"><input data-exp-note="${x.id}" value="${esc(x.note||'')}" placeholder="备注"><select data-exp-cat="${x.id}">${cats.map(([n])=>`<option ${n===x.cat?'selected':''}>${esc(n)}</option>`).join('')}</select><button data-save-exp="${x.id}">保存</button><button data-cancel-exp="${x.id}">取消</button></div></div>`).join('')||'<p class="empty">本月还没有消费记录。</p>';
     $$('[data-ecat]').forEach(b=>b.onclick=()=>{expenseCat=b.dataset.ecat;renderExpenses()});
     $$('[data-del-exp]').forEach(b=>b.onclick=()=>{const found=entries.find(x=>x.id===b.dataset.delExp);if(!found)return;store[found.date].expenses=store[found.date].expenses.filter(x=>x.id!==found.id);save();renderExpenses()});
