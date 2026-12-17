@@ -153,7 +153,7 @@
       }
       if (!section || section === 'carry') {
         for (const item of data.carry || []) {
-          if (!item.hidden) records.push({section:'carry', date:dayKey, id:item.id, title:item.text, time:null, recurring:extra.carryDefaults.some(record => record.id === item.id)});
+          if (!item.hidden) records.push({section:'carry', date:dayKey, id:item.id, title:item.text, time:null, place:item.position || null, recurring:extra.carryDefaults.some(record => record.id === item.id)});
         }
       }
     }
@@ -197,7 +197,7 @@
     const {action, section, title, date, target, label, time, amount, place, intervalDays} = operation;
     if (!['create','update','delete'].includes(action) || !['todo','carry','note','shopping','confirmation','expense','asset','location','lastTime'].includes(section)) return false;
     const current = target && assistantRecords(section, target.date).find(record =>
-      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label && record.important === target.important && record.amount === target.amount && record.place === target.place && record.intervalDays === target.intervalDays && record.recurring === target.recurring);
+      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label && record.important === target.important && record.amount === target.amount && (record.place ?? null) === (target.place ?? null) && record.intervalDays === target.intervalDays && record.recurring === target.recurring);
     if (action !== 'create' && !current) return false;
     if (action === 'create' && !title?.trim()) return false;
     const dayKey = date || current?.date || key(today);
@@ -306,7 +306,7 @@
     const field = section === 'todo' ? 'todos' : 'carry';
     if (action === 'create') {
       const id = uid();
-      (day(dayKey).carry ||= []).push({id,text:title,packed:false,position:'',hidden:false});
+      (day(dayKey).carry ||= []).push({id,text:title,packed:false,position:place || '',hidden:false});
       if (operation.recurring === true) {
         extra.carryDefaults.push({id,text:title,start:dayKey});
         saveExtra();
@@ -323,6 +323,7 @@
       } else {
         if (recurring && dayKey !== current.date) return false;
         if (title) item.text = title;
+        if (section === 'carry' && place) item.position = place;
         if (section === 'carry' && (operation.recurring !== undefined || recurring)) {
           const def = extra.carryDefaults.find(record => record.id === item.id);
           if (operation.recurring === false && def) extra.carryDefaults = extra.carryDefaults.filter(record => record.id !== item.id);

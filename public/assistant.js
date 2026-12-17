@@ -312,7 +312,7 @@
     return new Intl.NumberFormat(document.documentElement.lang || 'zh-CN', {minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
   }
 
-  function resolveOperation(result) {
+  function resolveOperation(result, matchedRecords = []) {
     const copy = operationCopy();
     const sentAt = Date.now();
     const entry = {...result, action:result.kind, sentAt};
@@ -330,8 +330,15 @@
       return {reply:copy.noChange, sentAt};
     }
     const query = entry.target?.normalize('NFKC').toLowerCase();
-    const candidates = window.easyEverydayAssistant.records(entry.section, entry.targetDate)
+    const exact = window.easyEverydayAssistant.records(entry.section, entry.targetDate)
       .filter(record => !query || [record.title,record.description,record.label].some(value => value?.normalize('NFKC').toLowerCase().includes(query)));
+    const candidates = [...matchedRecords.filter(record =>
+      (!entry.section || record.section === entry.section ||
+        (entry.action === 'read' && ['location','carry'].includes(record.section) && ['location','carry'].includes(entry.section))) &&
+      (!entry.targetDate || record.date === entry.targetDate))];
+    for (const record of exact) {
+      if (!candidates.some(match => match.section === record.section && match.id === record.id && match.date === record.date)) candidates.push(record);
+    }
     if (!candidates.length && entry.action !== 'read') return {...entry, status:'empty'};
     if (entry.action === 'read') {
       const lines = candidates.slice(0, 20).map(record => recordLabel(record, copy));
@@ -349,6 +356,7 @@
   }
 
   function renderOperation(body, entry, onAdvance = null) {
+    const outside = body;
     const copy = operationCopy();
     const card = node('div', 'ee-card ee-operation ee-operation-' + entry.action);
     body.append(card);
@@ -366,7 +374,7 @@
     }
     if (entry.status) {
       body.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : entry.status === 'canceled' ? ui().canceled : entry.status === 'empty' ? copy.empty : copy.stale));
-      if (onAdvance) body.append(button(ui().cancel,onAdvance));
+      if (onAdvance) outside.append(button(ui().cancel,onAdvance,'ee-cancel'));
       return;
     }
     if (entry.choices) {
@@ -414,7 +422,7 @@
           dateInput = addField(words.date, 'date', entry.date || entry.target?.date);
         }
         if (['expense','asset'].includes(entry.section)) { amountInput = addField(fieldWords.amount,'number',entry.amount ?? entry.target?.amount); amountInput.step = '0.01'; amountInput.min = '0'; }
-        if (entry.section === 'location') placeInput = addField(fieldWords.place,'text',entry.place || entry.target?.place);
+        if (['location','carry'].includes(entry.section)) placeInput = addField(fieldWords.place,'text',entry.place || entry.target?.place);
         if (entry.section === 'todo') timeInput = addField(words.time, 'time', entry.time || entry.target?.time);
       }
       const table = node('dl','ee-operation-fields');
@@ -493,18 +501,18 @@
         }
         body.append(validity);
       }
-      actions.append(confirm);
       if (!entry.editing && !needsName && !needsPlace && !needsAmount && entry.action !== 'delete') {
         actions.append(button(ui().edit, () => { entry.editing = true; render(); }));
       }
+      actions.append(confirm);
       body.append(actions);
     }
-    body.append(button(ui().cancel, () => {
+    outside.append(button(ui().cancel, () => {
       entry.status = 'canceled';
       if (pending === entry) pending = null;
       if (onAdvance) onAdvance();
       else { saveHistory(); render(); }
-    }));
+    },'ee-cancel'));
   }
 
   function renderBatch(body, batch) {
@@ -523,8 +531,9 @@
     header.append(node('strong','',heading), node('span','', (batch.index + 1) + '/' + total));
     body.append(header);
     const operation = batch.operations[batch.index];
-    batch.current ??= operation.kind === 'clarify' ? {reply:operation.question} : resolveOperation(operation);
+    batch.current ??= operation.kind === 'clarify' ? {reply:operation.question} : resolveOperation(operation,operation.matchedRecords);
     const advance = () => {
+      if (batch.current?.status === 'saved') batch.lastSaved = batch.current;
       batch.index += 1;
       batch.current = null;
       saveHistory();
@@ -571,7 +580,20 @@
     const sendButton = get('.ee-send');
     sendButton.disabled = true;
     note.textContent = ui().wait;
-    const prior = pending;
+    const activeBatch = messages.findLast(entry => entry.operations && entry.index < entry.operations.length);
+    const batchDraft = activeBatch?.current;
+    const prior = (batchDraft?.action === 'create' && !batchDraft.status ? batchDraft : pending);
+    const savedCarry = messages.map(entry => entry.lastSaved || entry)
+      .findLast(entry => entry.section === 'carry' && entry.status === 'saved' && entry.action !== 'delete');
+    const recent = savedCarry ? {
+      section:'carry', title:savedCarry.title || savedCarry.target?.title, date:savedCarry.date || savedCarry.target?.date,
+    } : null;
+    const query = request.normalize('NFKC').toLowerCase();
+    const candidates = window.easyEverydayAssistant.records(null,null).sort((a,b) => {
+      const rank = item => (item.title && query.includes(item.title.normalize('NFKC').toLowerCase()) ? 8 : 0) +
+        (item.section === 'carry' || item.section === 'location' ? 4 : 0);
+      return rank(b) - rank(a) || (b.date || '').localeCompare(a.date || '');
+    }).slice(0,60);
     try {
       const response = await fetch('/api/assistant/draft', {
         method:'POST',
@@ -580,12 +602,13 @@
           message:request, locale:document.documentElement.lang,
           timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
           labels:window.easyEverydayAssistant.labels(), draft:prior?.action === 'create' && !prior.status ? prior : null,
+          recent, candidates:candidates.map(({section,title,date})=>({section,title:String(title).slice(0,160),date})),
         }),
       });
       if (!response.ok) throw new Error(response.status === 503 ? 'offline' : 'request failed');
       const result = await response.json();
       const sentAt = Date.now();
-      const operations = result.operations;
+      const operations = result.operations?.map(operation => ({...operation, matchedRecords:(operation.matches || []).map(index => candidates[index]).filter(Boolean)}));
       if (!Array.isArray(operations) || !operations.length) throw new Error('No operations');
       messages.push({request, sentAt});
       if (operations.length > 1) {
@@ -594,13 +617,23 @@
       } else if (operations[0].kind === 'clarify') {
         messages.push({reply:operations[0].question, sentAt});
       } else {
-        const next = resolveOperation(operations[0]);
-        if (prior?.action === 'create' && next.action === 'create' && prior.section === next.section && !prior.status) {
-          const index = messages.indexOf(prior);
-          if (index !== -1) messages.splice(index,1);
+        const operation = operations[0];
+        const revising = prior?.action === 'create' && !prior.status && operation.kind === 'create' && operation.revisesDraft;
+        if (revising) {
+          const changes = Object.fromEntries(Object.entries(operation).filter(([,value]) => value != null));
+          const next = {...prior, ...changes, section:prior.section, editing:false, sentAt};
+          if (prior === batchDraft) activeBatch.current = next;
+          else {
+            const index = messages.indexOf(prior);
+            if (index !== -1) messages.splice(index,1);
+            messages.push(next);
+            pending = next;
+          }
+        } else {
+          const next = resolveOperation(operation,operation.matchedRecords);
+          pending = next.action === 'create' ? next : null;
+          messages.push(next);
         }
-        pending = next.action === 'create' ? next : null;
-        messages.push(next);
       }
       saveHistory();
       note.textContent = '';

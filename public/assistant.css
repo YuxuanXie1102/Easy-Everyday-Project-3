@@ -188,3 +188,8 @@
 .ee-operation-fields { margin-bottom:8px }
 .ee-operation .ee-confirmation-level label { margin-inline-end:18px }
 .ee-batch-card > .ee-operation { max-width:none }
+
+.ee-operation .ee-card-actions .ee-button-primary { margin-inline-start:auto }
+.ee-message-body > .ee-cancel,.ee-batch-card > .ee-cancel {
+  display:block; width:fit-content; margin:8px 0 0; padding-inline:10px;
+}
