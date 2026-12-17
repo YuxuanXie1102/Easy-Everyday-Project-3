@@ -166,3 +166,10 @@
 .ee-composer-field input::placeholder { font-size:14px; color:var(--muted) }
 .ee-compose-example { margin:5px 8px 0; font-size:12px; color:var(--muted) }
 .ee-chat-date { display:block; margin:14px 0; text-align:center; font-size:12px; color:var(--muted) }
+
+.ee-batch-heading { display:flex; justify-content:space-between; gap:12px; margin-bottom:8px }
+.ee-batch-heading span { font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted) }
+.ee-confirmation-level { margin:10px 0 0; padding:6px 10px; border:1px solid var(--line); border-radius:10px }
+.ee-confirmation-level label { display:inline-flex; align-items:center; gap:4px; margin-inline-end:12px }
+
+.ee-batch-card { width:min(320px,100%) }

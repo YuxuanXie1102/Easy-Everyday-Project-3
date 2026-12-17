@@ -124,7 +124,6 @@
   }
   $('#prev').onclick=()=>{shown=new Date(shown.getFullYear(),shown.getMonth()-1,1,12);renderCalendar()};
   $('#next').onclick=()=>{shown=new Date(shown.getFullYear(),shown.getMonth()+1,1,12);renderCalendar()};
-  $('#todayBtn').onclick=()=>{selected=key(today);shown=new Date(today);render()};
   function setCalendarCollapsed(collapsed){$('.calendar').classList.toggle('isCollapsed',collapsed);$('#calendarToggle').textContent=collapsed?'展开日历':'收起日历';$('#calendarToggle').setAttribute('aria-expanded',String(!collapsed));localStorage.setItem('gentle-calendar-collapsed',collapsed?'1':'0')}
   setCalendarCollapsed(localStorage.getItem('gentle-calendar-collapsed')==='1');
   $('#calendarToggle').onclick=()=>setCalendarCollapsed(!$('.calendar').classList.contains('isCollapsed'));
@@ -134,7 +133,7 @@
     $('#state').textContent = selected===key(today)?'今天':d<today?'历史归档':'未来安排';
     $('#date').textContent=cnDate(d); $('#week').textContent=`星期${weekdays[d.getDay()]}`;
     $('#bar').style.width=`${pct}%`; $('#progress').textContent=`今日确认 ${done}/${checks.length} · ${pct}%`;
-    $('#todoDate').textContent=cnDate(d); $('#todayBtn').classList.toggle('show',selected!==key(today)); $('#reportBtn').classList.toggle('visible',d<today);
+    $('#todoDate').textContent=cnDate(d); $('#reportBtn').classList.toggle('visible',d<today);
   }
   function assistantRecords(section, date) {
     const records = [];
@@ -157,6 +156,13 @@
         if (title.trim()) records.push({section:'note', date:todayKey, id, title, time:null});
       });
     }
+    if (!section || section === 'confirmation') {
+      for (const item of extra.checkTemplates) {
+        if (!date || checkApplies(item, date)) records.push({
+          section:'confirmation', date:item.start, id:item.id, title:item.text, time:null, important:!!item.important,
+        });
+      }
+    }
     if (!section || section === 'shopping') {
       extra.shoppingList.split('\n').forEach((title, id) => {
         if (title.trim()) records.push({section:'shopping', date:null, id, title, time:null});
@@ -167,15 +173,34 @@
 
   function applyAssistantOperation(operation) {
     const {action, section, title, date, target, label, time} = operation;
-    if (!['create','update','delete'].includes(action) || !['todo','carry','note','shopping'].includes(section)) return false;
+    if (!['create','update','delete'].includes(action) || !['todo','carry','note','shopping','confirmation'].includes(section)) return false;
     const current = target && assistantRecords(section, target.date).find(record =>
-      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label);
+      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label && record.important === target.important);
     if (action !== 'create' && !current) return false;
     if (action === 'create' && !title?.trim()) return false;
     const dayKey = date || current?.date || key(today);
     if (section === 'todo' && action === 'create') return window.easyEverydayAssistant.addConfirmedTask(operation);
     if (section === 'note' && dayKey !== key(today)) return false;
 
+    if (section === 'confirmation') {
+      if (action === 'create') {
+        if (typeof operation.important !== 'boolean') return false;
+        extra.checkTemplates.push({id:uid(), text:title, important:operation.important, start:dayKey, repeat:'daily', weekdays:[]});
+      } else {
+        const index = extra.checkTemplates.findIndex(item => item.id === current.id);
+        if (index < 0) return false;
+        const item = extra.checkTemplates[index];
+        if (action === 'delete') extra.checkTemplates.splice(index, 1);
+        else {
+          if (title) item.text = title;
+          if (date) item.start = date;
+          if (typeof operation.important === 'boolean') item.important = operation.important;
+        }
+      }
+      saveExtra();
+      render();
+      return true;
+    }
     if (section === 'shopping' || section === 'note') {
       const shopping = section === 'shopping';
       const note = shopping ? extra.shoppingList : day(dayKey).forgetNote || '';

@@ -285,19 +285,19 @@
   function operationCopy() {
     const lang = document.documentElement.lang;
     if (lang === 'en') return {
-      sections:{todo:'Dated tasks',note:'Today’s sticky note',shopping:'Shopping list',carry:'Before leaving'},
+      sections:{todo:'Dated tasks',note:'Today’s sticky note',shopping:'Shopping list',carry:'Before leaving',confirmation:'Confirmation list'},
       actions:{create:'Add',update:'Update',delete:'Delete'}, choose:'Which record do you mean?',
       empty:'I couldn’t find a matching record.', changed:'Saved.', stale:'This record changed or this action is unavailable. Please check the list and try again.',
       noChange:'What would you like to change?', more:'More matching records were found. Give me a name or date to narrow the list.',
     };
     if (lang === 'zh-TW') return {
-      sections:{todo:'日期待辦',note:'今日便條',shopping:'購物清單',carry:'出門檢查'},
+      sections:{todo:'日期待辦',note:'今日便條',shopping:'購物清單',carry:'出門檢查',confirmation:'每日確認清單'},
       actions:{create:'新增',update:'修改',delete:'刪除'}, choose:'你指的是哪一筆？',
       empty:'找不到符合的記錄。', changed:'已儲存。', stale:'記錄已變更或這項操作無法完成，請查看清單後重試。',
       noChange:'你想修改哪個內容？', more:'還有其他符合的記錄，可以提供名稱或日期來縮小範圍。',
     };
     return {
-      sections:{todo:'日期待办',note:'今日便签',shopping:'购物清单',carry:'出门检查'},
+      sections:{todo:'日期待办',note:'今日便签',shopping:'购物清单',carry:'出门检查',confirmation:'每日确认清单'},
       actions:{create:'添加',update:'修改',delete:'删除'}, choose:'你指的是哪一条？',
       empty:'没有找到符合的记录。', changed:'已保存。', stale:'记录已变化或这项操作无法完成，请查看清单后再试。',
       noChange:'你想修改什么内容？', more:'还有其他符合的记录，可以提供名称或日期来缩小范围。',
@@ -335,7 +335,7 @@
     return entry;
   }
 
-  function renderOperation(body, entry) {
+  function renderOperation(body, entry, onAdvance = null) {
     const copy = operationCopy();
     if (entry.status) {
       body.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : entry.status === 'canceled' ? ui().canceled : copy.stale));
@@ -353,24 +353,115 @@
         }));
       }
     } else {
+      const lang = document.documentElement.lang;
+      const words = lang === 'en'
+        ? {simple:'Simple', important:'Important', priority:'Choose a confirmation level', date:'Date', time:'Time', name:'Name'}
+        : lang === 'zh-TW'
+          ? {simple:'簡單', important:'重要', priority:'選擇確認等級', date:'日期', time:'時間', name:'名稱'}
+          : {simple:'简单', important:'重要', priority:'选择确认等级', date:'日期', time:'时间', name:'名称'};
+      const needsLevel = entry.section === 'confirmation' && entry.action === 'create';
+      const controls = node('div','ee-card-editor');
+      let titleInput, dateInput, timeInput;
+      if (entry.editing) {
+        const addField = (label, type, value) => {
+          const field = node('label','',label);
+          const input = node('input');
+          input.type = type;
+          input.value = value ?? '';
+          if (type === 'text') input.maxLength = 240;
+          field.append(input);
+          controls.append(field);
+          return input;
+        };
+        titleInput = addField(words.name, 'text', entry.title || entry.target?.title);
+        if (['todo','carry','confirmation'].includes(entry.section)) {
+          dateInput = addField(words.date, 'date', entry.date || entry.target?.date);
+        }
+        if (entry.section === 'todo') timeInput = addField(words.time, 'time', entry.time || entry.target?.time);
+      }
       const details = [copy.actions[entry.action], copy.sections[entry.section], entry.target?.title,
         entry.action === 'update' && entry.title ? '→ ' + entry.title : entry.action === 'create' ? entry.title : null,
         entry.date || entry.target?.date, entry.time || entry.target?.time, entry.label].filter(Boolean);
       body.append(node('p','ee-bubble',details.join(' · ')));
-      body.append(button(copy.actions[entry.action], () => {
+      body.append(controls);
+      const actions = node('div','ee-card-actions');
+      const confirm = button(copy.actions[entry.action], () => {
         if (entry.status) return;
+        if (titleInput) {
+          if (!titleInput.value.trim()) { titleInput.focus(); return; }
+          entry.title = titleInput.value.trim();
+          if (dateInput?.value) entry.date = dateInput.value;
+          if (timeInput?.value) entry.time = timeInput.value;
+        }
         entry.status = window.easyEverydayAssistant.apply(entry) ? 'saved' : 'stale';
         if (pending === entry) pending = null;
-        saveHistory();
-        render();
-      },'ee-button ee-button-primary'));
+        if (entry.status === 'saved' && onAdvance) onAdvance();
+        else { saveHistory(); render(); }
+      },'ee-button ee-button-primary');
+      if (needsLevel || (entry.section === 'confirmation' && entry.editing && entry.action === 'update')) {
+        const levels = node('fieldset','ee-confirmation-level');
+        levels.append(node('legend','',words.priority));
+        for (const [value, label] of [[false,words.simple],[true,words.important]]) {
+          const option = node('label');
+          const radio = node('input');
+          radio.type = 'radio';
+          radio.name = 'ee-confirmation-' + entry.sentAt + '-' + thread.children.length;
+          radio.checked = (entry.important ?? entry.target?.important) === value;
+          radio.onchange = () => {
+            entry.important = value;
+            confirm.disabled = false;
+            saveHistory();
+          };
+          option.append(radio, document.createTextNode(label));
+          levels.append(option);
+        }
+        confirm.disabled = needsLevel && typeof entry.important !== 'boolean';
+        body.append(levels);
+      }
+      actions.append(confirm);
+      if (!entry.editing && entry.action !== 'delete') {
+        actions.append(button(ui().edit, () => { entry.editing = true; render(); }));
+      }
+      body.append(actions);
     }
     body.append(button(ui().cancel, () => {
       entry.status = 'canceled';
       if (pending === entry) pending = null;
+      if (onAdvance) onAdvance();
+      else { saveHistory(); render(); }
+    }));
+  }
+
+  function renderBatch(body, batch) {
+    const total = batch.operations.length;
+    const lang = document.documentElement.lang;
+    if (batch.index >= total) {
+      const done = lang === 'en' ? 'Review complete' : lang === 'zh-TW' ? '已逐項處理' : '已逐项处理';
+      body.append(node('p','ee-bubble',done + ' · ' + total + '/' + total));
+      return;
+    }
+    const card = node('div','ee-card ee-batch-card');
+    body.append(card);
+    body = card;
+    const heading = lang === 'en' ? 'Review items' : lang === 'zh-TW' ? '逐項確認' : '逐项确认';
+    const header = node('div','ee-batch-heading');
+    header.append(node('strong','',heading), node('span','', (batch.index + 1) + '/' + total));
+    body.append(header);
+    const operation = batch.operations[batch.index];
+    batch.current ??= operation.kind === 'clarify' ? {reply:operation.question} : resolveOperation(operation);
+    const advance = () => {
+      batch.index += 1;
+      batch.current = null;
       saveHistory();
       render();
-    }));
+      thread.scrollTop = thread.scrollHeight;
+    };
+    if (batch.current.reply != null || batch.current.status === 'stale') {
+      body.append(node('p','ee-bubble',batch.current.reply ?? operationCopy().stale));
+      body.append(button(lang === 'en' ? 'Next' : lang === 'zh-TW' ? '下一項' : '下一项',advance));
+    } else {
+      renderOperation(body,batch.current,advance);
+    }
   }
 
   function render() {
@@ -391,6 +482,7 @@
       }
       if (entry.request != null) message('user').append(node('p','ee-bubble',entry.request));
       else if (entry.reply != null) message('assistant').append(node('p','ee-bubble',entry.reply));
+      else if (entry.operations) renderBatch(message('assistant'), entry);
       else if (entry.action) renderOperation(message('assistant'), entry);
       else renderCard(message('assistant'), entry);
     }
@@ -418,11 +510,16 @@
       if (!response.ok) throw new Error(response.status === 503 ? 'offline' : 'request failed');
       const result = await response.json();
       const sentAt = Date.now();
+      const operations = result.operations;
+      if (!Array.isArray(operations) || !operations.length) throw new Error('No operations');
       messages.push({request, sentAt});
-      if (result.kind === 'clarify') {
-        messages.push({reply:result.question, sentAt});
+      if (operations.length > 1) {
+        pending = null;
+        messages.push({operations, index:0, sentAt});
+      } else if (operations[0].kind === 'clarify') {
+        messages.push({reply:operations[0].question, sentAt});
       } else {
-        const next = resolveOperation(result);
+        const next = resolveOperation(operations[0]);
         if (prior?.action === 'create' && next.action === 'create' && prior.section === next.section && !prior.status) {
           const index = messages.indexOf(prior);
           if (index !== -1) messages.splice(index,1);
