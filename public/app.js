@@ -182,6 +182,7 @@
       for (const item of extra.checkTemplates) {
         if (!date || checkApplies(item, date)) records.push({
           section:'confirmation', date:item.start, id:item.id, title:item.text, time:null, important:!!item.important,
+          displayTitle:[...document.querySelectorAll('[data-check]')].find(button=>button.dataset.check===String(item.id))?.nextElementSibling?.textContent || item.text,
         });
       }
     }
@@ -278,6 +279,12 @@
           if (title) item.text = title;
           if (date) item.start = date;
           if (typeof operation.important === 'boolean') item.important = operation.important;
+          item.assistantUpdatedAt = Date.now();
+          for (const data of Object.values(store)) {
+            const check = data.checks?.find(record=>record.id===item.id);
+            if (check) { check.text=item.text; check.important=item.important; }
+          }
+          save();
         }
       }
       saveExtra();
@@ -368,6 +375,7 @@
   }
   window.easyEverydayAssistant = Object.freeze({
     importTimetable:importAssistantTimetable,
+    setLanguage:setInterfaceLanguage,
     records: assistantRecords,
     apply: applyAssistantOperation,
     labels: () => todoCats.map(([name]) => name),
@@ -452,7 +460,7 @@
       const timing=x.repeat==='weekly'?`每周 ${(x.weekdays||[]).map(d=>weekdays[d]).join('、')||'尚未选择'}`:repeatText(x.repeat);
       return `<div class="checkManageRow"><div class="checkManageMain"><input data-check-name="${i}" value="${esc(x.text)}" aria-label="待确认名称"><select data-check-important="${i}" aria-label="确认类型"><option value="false" ${!x.important?'selected':''}>轻松打卡</option><option value="true" ${x.important?'selected':''}>重要确认</option></select></div><label class="repeatSelect"><span>生效时间</span><select data-check-repeat="${i}"><option value="once" ${x.repeat==='once'?'selected':''}>仅今天</option><option value="daily" ${x.repeat==='daily'?'selected':''}>每天</option><option value="weekly" ${x.repeat==='weekly'?'selected':''}>自定义</option></select></label>${custom}<div class="checkManageFoot"><small>${timing} · 从 ${x.start} 开始</small><button class="del" data-delete-template="${i}" aria-label="删除">${icons.trash}</button></div></div>`;
     }).join('')||'<p class="empty">还没有待确认事项。</p>';
-    $$('[data-check-name]').forEach(el=>el.onchange=()=>{extra.checkTemplates[+el.dataset.checkName].text=el.value.trim()||'未命名事项';saveExtra();render()});
+    $$('[data-check-name]').forEach(el=>el.onchange=()=>{const item=extra.checkTemplates[+el.dataset.checkName];item.text=el.value.trim()||'未命名事项';item.assistantUpdatedAt=Date.now();saveExtra();render()});
     $$('[data-check-important]').forEach(el=>el.onchange=()=>{extra.checkTemplates[+el.dataset.checkImportant].important=el.value==='true';saveExtra();render()});
     $$('[data-check-repeat]').forEach(el=>el.onchange=()=>{const x=extra.checkTemplates[+el.dataset.checkRepeat];x.repeat=el.value;if(el.value==='once')x.start=selected;if(el.value==='weekly'&&!x.weekdays?.length)x.weekdays=[parseDay(selected).getDay()];saveExtra();renderCheckManager();render()});
     $$('[data-check-day]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.checkDay.split(',').map(Number),days=extra.checkTemplates[i].weekdays||=[];extra.checkTemplates[i].weekdays=days.includes(d)?days.filter(x=>x!==d):[...days,d].sort();saveExtra();renderCheckManager();render()});
@@ -636,6 +644,11 @@
     const mergedStore={...(local.store||{})};Object.entries(remote.store||{}).forEach(([date,rday])=>{const lday=mergedStore[date]||defaults();mergedStore[date]={...lday,...rday,todos:unionBy(lday.todos,rday.todos),carry:unionBy(lday.carry,rday.carry),checks:unionBy(lday.checks,rday.checks),foods:unionBy(lday.foods,rday.foods),assets:unionBy(lday.assets,rday.assets),expenses:unionBy(lday.expenses,rday.expenses)}});
     const le=local.extra||{},re=remote.extra||{},mergedExtra={...le,...re};
     ['checkTemplates','assetDefs','carryDefaults','whereItems','lastTimes','debts','debtProjects','pantry'].forEach(name=>{mergedExtra[name]=unionBy(le[name],re[name])});
+    const localChecks = new Map((le.checkTemplates||[]).map(item=>[item.id,item]));
+    mergedExtra.checkTemplates = mergedExtra.checkTemplates.map(item=>{
+      const current = localChecks.get(item.id);
+      return (current?.assistantUpdatedAt || 0) > (item.assistantUpdatedAt || 0) ? current : item;
+    });
     mergedExtra.pantry=(mergedExtra.pantry||[]).filter((x,i,a)=>a.findIndex(v=>v.name?.trim().toLocaleLowerCase()===x.name?.trim().toLocaleLowerCase())===i);
     return normalizeAssets(mergedStore,mergedExtra);
   }
@@ -716,7 +729,13 @@
   const translateValue=(source,lang)=>{const sourceMapped=sourceLanguageText[source];if(sourceMapped)return sourceMapped[lang==='zh-CN'?0:lang==='zh-TW'?1:2];const mapped=languageText[source];if(mapped)return lang==='zh-CN'?source:mapped[lang==='zh-TW'?0:1];const patterned=patternTranslation(source,lang);if(patterned)return patterned;if(lang==='zh-TW')return source.replaceAll('轻','輕').replaceAll('设','設').replaceAll('录','錄').replaceAll('签','籤').replaceAll('个','個').replaceAll('这','這').replaceAll('里','裡').replaceAll('后','後').replaceAll('开','開').replaceAll('关','關').replaceAll('删','刪').replaceAll('页','頁').replaceAll('云','雲').replaceAll('连','連').replaceAll('备','備').replaceAll('确','確').replaceAll('认','認').replaceAll('项','項').replaceAll('笔','筆').replaceAll('饭','飯').replaceAll('么','麼');const needsRemote=lang==='en'?hasCjk(source):(lang==='zh-CN'&&hasWords(source));if(!needsRemote)return source;const cacheKey=`${lang}\n${source}`;if(savedTranslations[cacheKey])return savedTranslations[cacheKey];requestTranslation(source,lang);return lang==='en'?'Translating…':'翻译中…'};
   function applyLanguage(){const lang=localStorage.getItem('gentle-language')||'zh-CN';document.documentElement.lang=lang;$$('[data-language]').forEach(b=>b.classList.toggle('active',b.dataset.language===lang));const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(!node.parentElement||node.parentElement.closest('[data-ee-assistant-ui]')||['SCRIPT','STYLE'].includes(node.parentElement.tagName))continue;if(!originalText.has(node))originalText.set(node,node.nodeValue);const raw=originalText.get(node),trim=raw.trim();if(!trim)continue;const next=raw.replace(trim,translateValue(trim,lang));if(node.nodeValue!==next)node.nodeValue=next}$$('input[placeholder],textarea[placeholder]').forEach(el=>{if(!originalPlaceholder.has(el))originalPlaceholder.set(el,el.placeholder);const source=originalPlaceholder.get(el),mapped=languagePlaceholders[source],next=lang==='zh-CN'?source:(mapped?mapped[lang==='zh-TW'?0:1]:translateValue(source,lang));if(el.placeholder!==next)el.placeholder=next});$$('[aria-label],[title],[alt]').forEach(el=>{let saved=originalAttributes.get(el);if(!saved){saved={};for(const name of ['aria-label','title','alt'])if(el.hasAttribute(name))saved[name]=el.getAttribute(name);originalAttributes.set(el,saved)}for(const [name,source] of Object.entries(saved))el.setAttribute(name,translateValue(source,lang))});$$('input:not([type="date"]):not([type="month"]):not([type="number"]):not([type="file"]),textarea').forEach(el=>{if(!originalValue.has(el))originalValue.set(el,el.value);if(document.activeElement!==el){const source=originalValue.get(el);if(source&&((lang==='en'&&hasCjk(source))||(lang!=='en'&&hasWords(source))))el.value=translateValue(source,lang)}})}
   document.addEventListener('input',event=>{if(event.target.matches?.('input,textarea')&&event.isTrusted)originalValue.set(event.target,event.target.value)},true);
-  $$('[data-language]').forEach(b=>b.onclick=()=>{localStorage.setItem('gentle-language',b.dataset.language);applyLanguage()});let languageQueued=false;new MutationObserver(()=>{if(languageQueued)return;languageQueued=true;queueMicrotask(()=>{languageQueued=false;applyLanguage()})}).observe(document.body,{childList:true,subtree:true,characterData:true});applyLanguage();
+  function setInterfaceLanguage(lang){
+    if (!['zh-CN','zh-TW','en'].includes(lang)) return false;
+    localStorage.setItem('gentle-language',lang);
+    applyLanguage();
+    return true;
+  }
+  $('[data-language]').forEach(b=>b.onclick=()=>setInterfaceLanguage(b.dataset.language));let languageQueued=false;new MutationObserver(()=>{if(languageQueued)return;languageQueued=true;queueMicrotask(()=>{languageQueued=false;applyLanguage()})}).observe(document.body,{childList:true,subtree:true,characterData:true});applyLanguage();
   document.addEventListener('click',e=>{const button=e.target.closest('[data-edit-exp],[data-edit-food]');if(!button)return;e.preventDefault();e.stopImmediatePropagation();const row=button.closest('.expenseRow,.foodRow'),view=row.querySelector('.expenseView,.foodView'),edit=row.querySelector('.inlineEdit');if(!edit)return;view.hidden=true;edit.hidden=false;edit.classList.add('recordEditPopup');const labels=button.hasAttribute('data-edit-exp')?['金额','商户','备注','标签']:['标签','食物或饮品'];[...edit.querySelectorAll('input,select')].forEach((field,i)=>{if(field.parentElement?.classList.contains('recordEditField'))return;const wrap=document.createElement('label');wrap.className='recordEditField';wrap.append(document.createTextNode(labels[i]||'内容'));field.before(wrap);wrap.append(field)})},true);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&syncReady&&!syncing&&!syncPulling)initSync()});
   applyTheme();render();initSync();

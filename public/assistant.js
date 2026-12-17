@@ -317,6 +317,7 @@
     const copy = operationCopy();
     const sentAt = Date.now();
     const entry = {...result, action:result.kind, sentAt};
+    if (entry.section === 'language' && entry.action === 'update') return entry;
     if (entry.action === 'create') {
       if (!['asset','location','lastTime'].includes(entry.section) || !entry.title) return entry;
       const existing = window.easyEverydayAssistant.records(entry.section,null)
@@ -331,12 +332,13 @@
       return {reply:copy.noChange, sentAt};
     }
     const query = entry.target?.normalize('NFKC').toLowerCase();
-    const exact = window.easyEverydayAssistant.records(entry.section, entry.targetDate)
-      .filter(record => !query || [record.title,record.description,record.label].some(value => value?.normalize('NFKC').toLowerCase().includes(query)));
+    const eligible = window.easyEverydayAssistant.records(entry.section, entry.targetDate);
+    const exact = eligible
+      .filter(record => !query || [record.title,record.displayTitle,record.description,record.label].some(value => value?.normalize('NFKC').toLowerCase().includes(query)));
     const candidates = [...matchedRecords.filter(record =>
       (!entry.section || record.section === entry.section ||
         (entry.action === 'read' && ['location','carry'].includes(record.section) && ['location','carry'].includes(entry.section))) &&
-      (!entry.targetDate || record.date === entry.targetDate))];
+      (!entry.targetDate || record.date === entry.targetDate || (record.section === 'confirmation' && eligible.some(item=>item.id===record.id))))];
     for (const record of exact) {
       if (!candidates.some(match => match.section === record.section && match.id === record.id && match.date === record.date)) candidates.push(record);
     }
@@ -363,6 +365,33 @@
     body.append(card);
     body = card;
     body.append(node('strong','ee-operation-title',copy.actions[entry.action]));
+    if (entry.section === 'language') {
+      const lang = document.documentElement.lang;
+      const names = lang === 'en' ? {'zh-CN':'Simplified Chinese','zh-TW':'Traditional Chinese',en:'English'}
+        : lang === 'zh-TW' ? {'zh-CN':'簡體中文','zh-TW':'繁體中文',en:'英文'}
+        : {'zh-CN':'简体中文','zh-TW':'繁体中文',en:'英文'};
+      const name = names[entry.interfaceLanguage];
+      if (entry.status || !name) {
+        body.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : entry.status === 'canceled' ? ui().canceled : copy.stale));
+        if (onAdvance) body.append(button(lang === 'en' ? 'Next' : lang === 'zh-TW' ? '下一項' : '下一项',onAdvance));
+        return;
+      }
+      const question = lang === 'en' ? 'Switch the interface to ' + name + '?'
+        : (lang === 'zh-TW' ? '要將介面切換成' : '要将界面切换成') + name + '？';
+      body.append(node('p','ee-bubble',question));
+      const actions = node('div','ee-card-actions');
+      const finish = accepted => {
+        if (entry.status) return;
+        if (accepted && !window.easyEverydayAssistant.setLanguage(entry.interfaceLanguage)) return;
+        entry.status = accepted ? 'saved' : 'canceled';
+        if (onAdvance) onAdvance();
+        else { saveHistory(); render(); }
+      };
+      actions.append(button(lang === 'en' ? 'No' : '不是',()=>finish(false)),
+        button(lang === 'en' ? 'Yes' : '是的',()=>finish(true),'ee-button ee-button-primary'));
+      body.append(actions);
+      return;
+    }
     if (entry.action === 'read') {
       const list = node('ul','ee-operation-results');
       for (const line of entry.results || []) list.append(node('li','',line));
@@ -441,7 +470,7 @@
         pair.append(node('del','',oldValue),node('span','',' → '),node('strong','',newValue));
         return pair;
       };
-      row(fieldWords.event,change(entry.target?.title,entry.title));
+      row(fieldWords.event,change(entry.target?.displayTitle || entry.target?.title,entry.title));
       row(words.date,change(entry.target?.date,entry.date));
       row(words.time,change(entry.target?.time,entry.time));
       row(fieldWords.place,change(entry.target?.place,entry.place));
@@ -824,7 +853,7 @@
           message:request, locale:document.documentElement.lang,
           timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
           labels:window.easyEverydayAssistant.labels(), draft:prior?.action === 'create' && !prior.status ? prior : null,
-          recent, candidates:candidates.map(({section,title,date})=>({section,title:String(title).slice(0,160),date})),
+          recent, candidates:candidates.map(({section,title,date,displayTitle})=>({section,title:String(displayTitle || title).slice(0,160),date})),
         }),
       });
       if (!response.ok) throw new Error(response.status === 503 ? 'offline' : 'request failed');
