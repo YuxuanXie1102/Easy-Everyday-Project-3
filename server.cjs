@@ -142,6 +142,38 @@ app.put('/api/state', async (req, res) => {
   res.json({ ok: true, updatedAt: now });
 });
 
+// Translate free-form user entries when the interface language changes.
+// System copy is translated in the frontend; this route is only a cached fallback
+// for names, notes, schedules and other text entered by the user.
+const translationCache = new Map();
+app.get('/api/translate', async (req, res) => {
+  const text = typeof req.query.text === 'string' ? req.query.text.trim() : '';
+  const target = req.query.target;
+  if (!text || text.length > 500 || !['en', 'zh-CN', 'zh-TW'].includes(target))
+    return res.status(400).json({ error: 'Invalid translation request' });
+  const source = /[\u3400-\u9fff]/.test(text) ? 'zh-CN' : 'en';
+  if ((source === 'en' && target === 'en') || (source === 'zh-CN' && target === 'zh-CN'))
+    return res.json({ translation: text, cached: true });
+  const cacheKey = `${source}|${target}|${text}`;
+  if (translationCache.has(cacheKey)) return res.json({ translation: translationCache.get(cacheKey), cached: true });
+  try {
+    const url = new URL('https://api.mymemory.translated.net/get');
+    url.searchParams.set('q', text);
+    url.searchParams.set('langpair', `${source}|${target}`);
+    const response = await fetch(url, { headers: { 'User-Agent': 'Easy-Everyday/1.0' }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('translation_failed');
+    const body = await response.json();
+    const translation = String(body?.responseData?.translatedText || '').trim();
+    if (!translation) throw new Error('translation_failed');
+    translationCache.set(cacheKey, translation);
+    if (translationCache.size > 1000) translationCache.delete(translationCache.keys().next().value);
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.json({ translation });
+  } catch {
+    res.status(503).json({ error: 'Translation temporarily unavailable' });
+  }
+});
+
 app.get('/api/evidence', async (req, res) => {
   const { day, checkId, view } = req.query;
   if (typeof day !== 'string' || typeof checkId !== 'string' || !day || !checkId)
