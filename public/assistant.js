@@ -285,45 +285,58 @@
   function operationCopy() {
     const lang = document.documentElement.lang;
     if (lang === 'en') return {
-      sections:{todo:'Dated tasks',note:'Today’s sticky note',shopping:'Shopping list',carry:'Before leaving',confirmation:'Confirmation list'},
-      actions:{create:'Add',update:'Update',delete:'Delete'}, choose:'Which record do you mean?',
+      sections:{todo:'Dated tasks',note:'Today’s sticky note',shopping:'Shopping list',carry:'What to bring today',confirmation:'Confirmation list',expense:'Expenses',asset:'Assets',location:'Item locations',lastTime:'Last activity'},
+      actions:{create:'Add',update:'Update',delete:'Delete',read:'Results'}, choose:'Which record do you mean?',
       empty:'I couldn’t find a matching record.', changed:'Saved.', stale:'This record changed or this action is unavailable. Please check the list and try again.',
       noChange:'What would you like to change?', more:'More matching records were found. Give me a name or date to narrow the list.',
     };
     if (lang === 'zh-TW') return {
-      sections:{todo:'日期待辦',note:'今日便條',shopping:'購物清單',carry:'出門檢查',confirmation:'每日確認清單'},
-      actions:{create:'新增',update:'修改',delete:'刪除'}, choose:'你指的是哪一筆？',
+      sections:{todo:'日期待辦',note:'今日便條',shopping:'購物清單',carry:'今天要帶什麼',confirmation:'每日確認清單',expense:'記帳',asset:'資產記錄',location:'東西在哪',lastTime:'上次是什麼時候'},
+      actions:{create:'新增',update:'修改',delete:'刪除',read:'查詢'}, choose:'你指的是哪一筆？',
       empty:'找不到符合的記錄。', changed:'已儲存。', stale:'記錄已變更或這項操作無法完成，請查看清單後重試。',
       noChange:'你想修改哪個內容？', more:'還有其他符合的記錄，可以提供名稱或日期來縮小範圍。',
     };
     return {
-      sections:{todo:'日期待办',note:'今日便签',shopping:'购物清单',carry:'出门检查',confirmation:'每日确认清单'},
-      actions:{create:'添加',update:'修改',delete:'删除'}, choose:'你指的是哪一条？',
+      sections:{todo:'日期待办',note:'今日便签',shopping:'购物清单',carry:'今天要带什么',confirmation:'每日确认清单',expense:'记账',asset:'资产记录',location:'东西在哪',lastTime:'上次是什么时候'},
+      actions:{create:'添加',update:'修改',delete:'删除',read:'查询'}, choose:'你指的是哪一条？',
       empty:'没有找到符合的记录。', changed:'已保存。', stale:'记录已变化或这项操作无法完成，请查看清单后再试。',
       noChange:'你想修改什么内容？', more:'还有其他符合的记录，可以提供名称或日期来缩小范围。',
     };
   }
 
   function recordLabel(record, copy) {
-    return [copy.sections[record.section], record.title, record.date, record.time].filter(Boolean).join(' · ');
+    return [copy.sections[record.section], record.title, record.place, record.amount == null ? null : formatAmount(record.amount), record.date, record.time].filter(Boolean).join(' · ');
+  }
+
+  function formatAmount(amount) {
+    return new Intl.NumberFormat(document.documentElement.lang || 'zh-CN', {minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
   }
 
   function resolveOperation(result) {
     const copy = operationCopy();
     const sentAt = Date.now();
     const entry = {...result, action:result.kind, sentAt};
-    if (entry.action === 'create') return entry;
-    if (entry.action === 'update' && !entry.title && !entry.date && !entry.time && !entry.label) {
+    if (entry.action === 'create') {
+      if (!['asset','location','lastTime'].includes(entry.section) || !entry.title) return entry;
+      const existing = window.easyEverydayAssistant.records(entry.section,null)
+        .filter(record => record.title.normalize('NFKC').toLowerCase() === entry.title.normalize('NFKC').toLowerCase());
+      if (!existing.length) return entry;
+      entry.action = 'update';
+      if (existing.length === 1) entry.target = existing[0];
+      else entry.choices = existing;
+      return entry;
+    }
+    if (entry.action === 'update' && !entry.title && !entry.date && !entry.time && !entry.label && entry.amount == null && !entry.place && !entry.intervalDays && entry.recurring == null) {
       return {reply:copy.noChange, sentAt};
     }
     const query = entry.target?.normalize('NFKC').toLowerCase();
     const candidates = window.easyEverydayAssistant.records(entry.section, entry.targetDate)
-      .filter(record => !query || record.title.normalize('NFKC').toLowerCase().includes(query));
-    if (!candidates.length) return {reply:copy.empty, sentAt};
+      .filter(record => !query || [record.title,record.description,record.label].some(value => value?.normalize('NFKC').toLowerCase().includes(query)));
+    if (!candidates.length && entry.action !== 'read') return {...entry, status:'empty'};
     if (entry.action === 'read') {
       const lines = candidates.slice(0, 20).map(record => recordLabel(record, copy));
       if (candidates.length > 20) lines.push(copy.more);
-      return {reply:lines.join('\n'), sentAt};
+      return {...entry, results:lines.length ? lines : [copy.empty]};
     }
     if (candidates.length > 20) return {reply:copy.more, sentAt};
     if (candidates.length === 1) {
@@ -337,8 +350,23 @@
 
   function renderOperation(body, entry, onAdvance = null) {
     const copy = operationCopy();
+    const card = node('div', 'ee-card ee-operation ee-operation-' + entry.action);
+    body.append(card);
+    body = card;
+    body.append(node('strong','ee-operation-title',copy.actions[entry.action]));
+    if (entry.action === 'read') {
+      const list = node('ul','ee-operation-results');
+      for (const line of entry.results || []) list.append(node('li','',line));
+      body.append(list);
+      if (onAdvance) {
+        const next = {en:'Next','zh-TW':'下一項','zh-CN':'下一项'}[document.documentElement.lang] || '下一项';
+        body.append(button(next,onAdvance));
+      }
+      return;
+    }
     if (entry.status) {
-      body.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : entry.status === 'canceled' ? ui().canceled : copy.stale));
+      body.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : entry.status === 'canceled' ? ui().canceled : entry.status === 'empty' ? copy.empty : copy.stale));
+      if (onAdvance) body.append(button(ui().cancel,onAdvance));
       return;
     }
     if (entry.choices) {
@@ -361,9 +389,14 @@
           : {simple:'简单', important:'重要', priority:'选择确认等级', date:'日期', time:'时间', name:'名称'};
       const needsLevel = entry.section === 'confirmation' && entry.action === 'create';
       const controls = node('div','ee-card-editor');
-      let titleInput, dateInput, timeInput;
-      if (entry.editing) {
-        const addField = (label, type, value) => {
+      const fieldWords = lang === 'en'
+        ? {type:'Type', event:'Event name', validity:'Validity', once:'Today only', daily:'Every day', amount:'Amount', place:'Location', repeat:'Repeat', days:n => 'Remind in ' + n + ' days'}
+        : lang === 'zh-TW'
+          ? {type:'類型', event:'事件名稱', validity:'有效期', once:'僅今天', daily:'每天', amount:'金額', place:'位置', repeat:'重複', days:n => n + ' 天後提醒'}
+          : {type:'类型', event:'事件名称', validity:'有效期', once:'仅今天', daily:'每天', amount:'金额', place:'位置', repeat:'重复', days:n => n + ' 天后提醒'};
+      let titleInput, dateInput, timeInput, amountInput, placeInput;
+      const needsName = entry.section === 'asset' && entry.action === 'create' && !entry.title;
+      const addField = (label, type, value) => {
           const field = node('label','',label);
           const input = node('input');
           input.type = type;
@@ -373,16 +406,40 @@
           controls.append(field);
           return input;
         };
-        titleInput = addField(words.name, 'text', entry.title || entry.target?.title);
-        if (['todo','carry','confirmation'].includes(entry.section)) {
+      const needsPlace = entry.section === 'location' && entry.action === 'create' && !entry.place;
+      const needsAmount = ['asset','expense'].includes(entry.section) && entry.action === 'create' && entry.amount == null;
+      if (entry.editing || needsName || needsPlace || needsAmount) {
+        titleInput = addField(entry.section === 'carry' ? fieldWords.event : words.name, 'text', entry.title || entry.target?.title);
+        if (['todo','carry','confirmation','expense','asset','lastTime'].includes(entry.section)) {
           dateInput = addField(words.date, 'date', entry.date || entry.target?.date);
         }
+        if (['expense','asset'].includes(entry.section)) { amountInput = addField(fieldWords.amount,'number',entry.amount ?? entry.target?.amount); amountInput.step = '0.01'; amountInput.min = '0'; }
+        if (entry.section === 'location') placeInput = addField(fieldWords.place,'text',entry.place || entry.target?.place);
         if (entry.section === 'todo') timeInput = addField(words.time, 'time', entry.time || entry.target?.time);
       }
-      const details = [copy.actions[entry.action], copy.sections[entry.section], entry.target?.title,
-        entry.action === 'update' && entry.title ? '→ ' + entry.title : entry.action === 'create' ? entry.title : null,
-        entry.date || entry.target?.date, entry.time || entry.target?.time, entry.label].filter(Boolean);
-      body.append(node('p','ee-bubble',details.join(' · ')));
+      const table = node('dl','ee-operation-fields');
+      const row = (label,value) => {
+        if (value == null || value === '') return;
+        table.append(node('dt','',label));
+        const dd = node('dd');
+        dd.append(value);
+        table.append(dd);
+      };
+      row(fieldWords.type,copy.sections[entry.section]);
+      const change = (oldValue,newValue) => {
+        if (entry.action !== 'update' || oldValue == null || newValue == null || oldValue === newValue) return newValue ?? oldValue;
+        const pair = node('span','ee-operation-change');
+        pair.append(node('del','',oldValue),node('span','',' → '),node('strong','',newValue));
+        return pair;
+      };
+      row(fieldWords.event,change(entry.target?.title,entry.title));
+      row(words.date,change(entry.target?.date,entry.date));
+      row(words.time,change(entry.target?.time,entry.time));
+      row(fieldWords.place,change(entry.target?.place,entry.place));
+      const oldAmount = entry.target?.amount;
+      row(fieldWords.amount,change(oldAmount == null ? null : formatAmount(oldAmount),entry.amount == null ? null : formatAmount(entry.amount)));
+      if (entry.intervalDays) row(fieldWords.repeat,fieldWords.days(entry.intervalDays));
+      body.append(table);
       body.append(controls);
       const actions = node('div','ee-card-actions');
       const confirm = button(copy.actions[entry.action], () => {
@@ -393,6 +450,9 @@
           if (dateInput?.value) entry.date = dateInput.value;
           if (timeInput?.value) entry.time = timeInput.value;
         }
+        if (amountInput) { if ((needsAmount && !amountInput.value) || !amountInput.reportValidity()) { amountInput.focus(); return; } if (amountInput.value) entry.amount = Number(amountInput.value); }
+        if (placeInput) { entry.place = placeInput.value.trim(); if (needsPlace && !entry.place) { placeInput.focus(); return; } }
+        if (entry.section === 'carry' && entry.action !== 'delete') entry.recurring = Boolean(entry.recurring ?? entry.target?.recurring);
         entry.status = window.easyEverydayAssistant.apply(entry) ? 'saved' : 'stale';
         if (pending === entry) pending = null;
         if (entry.status === 'saved' && onAdvance) onAdvance();
@@ -418,8 +478,23 @@
         confirm.disabled = needsLevel && typeof entry.important !== 'boolean';
         body.append(levels);
       }
+      if (entry.section === 'carry' && ['create','update'].includes(entry.action)) {
+        const validity = node('fieldset','ee-confirmation-level');
+        validity.append(node('legend','',fieldWords.validity));
+        for (const [value,label] of [[false,fieldWords.once],[true,fieldWords.daily]]) {
+          const option = node('label');
+          const radio = node('input');
+          radio.type = 'radio';
+          radio.name = 'ee-validity-' + entry.sentAt + '-' + thread.children.length;
+          radio.checked = Boolean(entry.recurring ?? entry.target?.recurring) === value;
+          radio.onchange = () => { entry.recurring = value; saveHistory(); };
+          option.append(radio,document.createTextNode(label));
+          validity.append(option);
+        }
+        body.append(validity);
+      }
       actions.append(confirm);
-      if (!entry.editing && entry.action !== 'delete') {
+      if (!entry.editing && !needsName && !needsPlace && !needsAmount && entry.action !== 'delete') {
         actions.append(button(ui().edit, () => { entry.editing = true; render(); }));
       }
       body.append(actions);

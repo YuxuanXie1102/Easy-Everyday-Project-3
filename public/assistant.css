@@ -173,3 +173,18 @@
 .ee-confirmation-level label { display:inline-flex; align-items:center; gap:4px; margin-inline-end:12px }
 
 .ee-batch-card { width:min(320px,100%) }
+
+.ee-operation { width:100%; margin-top:4px }
+.ee-operation-create { --ee-operation-color:#d7eddf }
+.ee-operation-delete { --ee-operation-color:#f7d9d9 }
+.ee-operation-update { --ee-operation-color:#d9e8f9 }
+.ee-operation-read { --ee-operation-color:#e9dcf7 }
+.ee-operation { background:color-mix(in srgb,var(--ee-operation-color) 75%,var(--inner)) }
+[data-dark=true] .ee-operation { background:color-mix(in srgb,var(--ee-operation-color) 16%,var(--inner)) }
+.ee-operation-title { display:block; margin-bottom:8px }
+.ee-operation-change del { font-size:.8em; opacity:.76 }
+.ee-operation-change strong { font-size:1.05em }
+.ee-operation-results { padding-inline-start:1.25rem }
+.ee-operation-fields { margin-bottom:8px }
+.ee-operation .ee-confirmation-level label { margin-inline-end:18px }
+.ee-batch-card > .ee-operation { max-width:none }

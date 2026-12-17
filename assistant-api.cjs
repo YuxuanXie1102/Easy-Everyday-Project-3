@@ -5,16 +5,21 @@ const operationSchema = {
   type: 'object',
   properties: {
     kind: { type: 'string', enum: ['create', 'read', 'update', 'delete', 'clarify'] },
-    section: { type: ['string', 'null'], enum: ['todo', 'note', 'shopping', 'carry', 'confirmation', null] },
+    section: { type: ['string', 'null'], enum: ['todo', 'note', 'shopping', 'carry', 'confirmation','expense','asset','location','lastTime', null] },
     target: { type: ['string', 'null'] },
     targetDate: { type: ['string', 'null'] },
     title: { type: ['string', 'null'] },
     date: { type: ['string', 'null'] },
     time: { type: ['string', 'null'] },
     label: { type: ['string', 'null'] },
+    description: {type:['string','null']},
+    amount: {type:['number','null']},
+    place: {type:['string','null']},
+    intervalDays: {type:['integer','null']},
+    recurring: {type:['boolean','null']},
     question: { type: ['string', 'null'] },
   },
-  required: ['kind', 'section', 'target', 'targetDate', 'title', 'date', 'time', 'label', 'question'],
+  required: ['kind', 'section', 'target', 'targetDate', 'title', 'date', 'time', 'label', 'description', 'amount', 'place', 'intervalDays', 'recurring', 'question'],
   additionalProperties: false,
 };
 
@@ -57,7 +62,7 @@ async function draftTask(input, client) {
   }
   const prior = draft && typeof draft.title === 'string' ? {
     title: draft.title.slice(0, 240),
-    section: ['todo','note','shopping','carry','confirmation'].includes(draft.section) ? draft.section : 'todo',
+    section: ['todo','note','shopping','carry','confirmation','expense','asset','location','lastTime'].includes(draft.section) ? draft.section : 'todo',
     kind: draft.action === 'create' || !draft.action ? 'create' : 'update',
     date: validDate(draft.date) ? draft.date : null,
     time: validTime(draft.time) ? draft.time : null,
@@ -74,8 +79,13 @@ async function draftTask(input, client) {
         max_output_tokens: 2400,
         instructions: [
           'Split every independently actionable item into a separate operation in the original order, including multiple items for the same section or date. Classify each as create, read, update, delete, or clarify. Return proposals only. You do not have access to records and must never claim an action was executed.',
-          'Select the section by the meaning of the request, regardless of operation. Sections: note = today sticky reminder (今天记得提醒我、今天别忘了); shopping = things to buy, grocery or supermarket list (下次去超市买牛奶); carry = what to bring when leaving (今天记得带耳机); todo = dated tasks, deadlines, or appointments; confirmation = explicit Confirmation List requests or recurring daily checks, e.g. 每天检查有没有带吃的. A single-day bring request goes to carry.',
+          'Select the section by the meaning of the request, regardless of operation. Sections: note = today sticky reminder (今天记得提醒我、今天别忘了); shopping = things to buy, grocery or supermarket list (下次去超市买牛奶); carry = what to bring when leaving (今天记得带耳机); todo = dated tasks, deadlines, or appointments; confirmation = explicit Confirmation List requests or recurring daily checks, e.g. 每天检查有没有带吃的. Bring-list requests go to carry, including 每天都要带 (recurring=true); 每天检查 is confirmation. Preserve the full action phrase for carry, e.g. 给 Cathy 带面包.',
           'Specific shopping or carry intent overrides generic reminder phrasing. Do not confuse 带耳机 with buying headphones or looking up their location. For a generic current-day reminder such as 今天记得提醒我做 X, select note. A dated or explicitly timed deadline can be a todo. If the user explicitly names a section, use it.',
+          'Also support expense (money already spent), asset (explicit current value or purchase of a holding), location (put or find an object), and lastTime (log or look up when an activity last happened).',
+          'Expense examples: 今天早上 Tim Hortons 花了 8.50 → create expense, title Tim Hortons, description 早餐, amount 8.50; 早餐改成 9.50 → update expense, target 早餐, amount 9.50. Use the stated merchant or expense name, no unnecessary questions.',
+          'For assets use the stated numeric value in amount. A named holding with an explicit current value is create (the app can match existing holdings); for a new unnamed stock return create asset with null title so the user can fill the name on the card. Do not invent names or amounts.',
+          'For location use the object name as title and its location as place. For lastTime use the activity name as title and date of completion. Only set intervalDays on explicit relative repeat requests such as 14 days after the completed activity. Leave it null if unspecified. Use a create lastTime proposal for a new completion even if it might already be recorded.',
+          'For a bare edit such as X改成9.5 retain the old target X; do not write the amount into title. Return an ordinary read operation when asked for known records. Do not volunteer spending summaries or suggestions.',
           'Choose null section for existing-record requests without a clear section so the app can look across supported sections. For read, update and delete, target is the old item name or short identifying phrase and targetDate is the old date when specified. For listing a section, leave target null. For update, return only explicitly changed fields; title is the new title, date the new date. Never use the new title or date as the old target.',
           'For create, title is the item or task content, and target and targetDate must be null. A correction clearly referring to an unconfirmed create draft remains create, preserving its unchanged values. Do not treat requests to change saved items as draft corrections.',
           'For unsupported sections, requested reminders that explicitly require sending a notification, or instructions with no discernible operation, return a clarification for only that item and keep processing the others.',
@@ -106,7 +116,7 @@ async function draftTask(input, client) {
         return {kind:'clarify', question:data.question.trim().slice(0, 500)};
       }
       if (!['create','read','update','delete'].includes(data.kind) ||
-          (data.kind === 'create' && (!data.section || !data.title?.trim())) ||
+          (data.kind === 'create' && (!data.section || (!data.title?.trim() && data.section !== 'asset'))) ||
           [data.date, data.targetDate].some(date => date !== null && !validDate(date)) ||
           (data.time !== null && !validTime(data.time))) throw new Error('Invalid operation');
       return {
@@ -114,6 +124,11 @@ async function draftTask(input, client) {
         title:data.title?.trim().slice(0, 240) || null, date:data.date, time:data.time,
         target:data.target?.trim().slice(0, 240) || null, targetDate:data.targetDate,
         label:labels.includes(data.label) ? data.label : null,
+        description:data.description?.trim().slice(0,240) || null,
+        amount:Number.isFinite(data.amount) && data.amount >= 0 ? data.amount : null,
+        place:data.place?.trim().slice(0, 240) || null,
+        intervalDays:Number.isInteger(data.intervalDays) && data.intervalDays >= 1 && data.intervalDays <= 3650 ? data.intervalDays : null,
+        recurring:typeof data.recurring === 'boolean' ? data.recurring : null,
       };
     })}};
   } catch (error) {

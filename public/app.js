@@ -145,10 +145,32 @@
           section:'todo', date:dayKey, id:item.id, title:item.text, time:item.time || null, label:item.cat || null,
         });
       }
+      if (!section || section === 'expense') {
+        for (const item of data.expenses || []) records.push({
+          section:'expense', date:dayKey, id:item.id, title:item.merchant || item.note || item.cat,
+          amount:item.amount, label:item.cat, description:item.note || '',
+        });
+      }
       if (!section || section === 'carry') {
         for (const item of data.carry || []) {
-          if (!item.hidden) records.push({section:'carry', date:dayKey, id:item.id, title:item.text, time:null});
+          if (!item.hidden) records.push({section:'carry', date:dayKey, id:item.id, title:item.text, time:null, recurring:extra.carryDefaults.some(record => record.id === item.id)});
         }
+      }
+    }
+    if (!section || section === 'asset') {
+      for (const def of extra.assetDefs) {
+        const dayKey = date || Object.keys(store).filter(k => k <= todayKey && assetRecord(def,k)).sort().at(-1) || todayKey;
+        if (def.start <= dayKey && (!def.end || dayKey < def.end)) {
+          records.push({section:'asset', date:dayKey, id:def.id, title:def.name, amount:assetRecord(def,dayKey)?.value ?? null});
+        }
+      }
+    }
+    if (!section || section === 'location') {
+      for (const item of extra.whereItems) records.push({section:'location', date:null, id:item.id, title:item.name, place:item.place});
+    }
+    if (!section || section === 'lastTime') {
+      for (const item of extra.lastTimes) if (!date || date === item.date) {
+        records.push({section:'lastTime', date:item.date, id:item.id, title:item.name, intervalDays:item.intervalDays || null});
       }
     }
     if ((!section || section === 'note') && (!date || date === todayKey)) {
@@ -172,16 +194,77 @@
   }
 
   function applyAssistantOperation(operation) {
-    const {action, section, title, date, target, label, time} = operation;
-    if (!['create','update','delete'].includes(action) || !['todo','carry','note','shopping','confirmation'].includes(section)) return false;
+    const {action, section, title, date, target, label, time, amount, place, intervalDays} = operation;
+    if (!['create','update','delete'].includes(action) || !['todo','carry','note','shopping','confirmation','expense','asset','location','lastTime'].includes(section)) return false;
     const current = target && assistantRecords(section, target.date).find(record =>
-      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label && record.important === target.important);
+      record.id === target.id && record.title === target.title && record.time === target.time && record.label === target.label && record.important === target.important && record.amount === target.amount && record.place === target.place && record.intervalDays === target.intervalDays && record.recurring === target.recurring);
     if (action !== 'create' && !current) return false;
     if (action === 'create' && !title?.trim()) return false;
     const dayKey = date || current?.date || key(today);
     if (section === 'todo' && action === 'create') return window.easyEverydayAssistant.addConfirmedTask(operation);
     if (section === 'note' && dayKey !== key(today)) return false;
 
+    if (section === 'expense') {
+      const source = current ? day(current.date).expenses : null;
+      const index = source?.findIndex(item => item.id === current.id);
+      if (action === 'delete') source.splice(index,1);
+      else {
+        if (amount != null && (!Number.isFinite(amount) || amount <= 0)) return false;
+        const existing = source?.[index];
+        const merchant = title || existing?.merchant || '';
+        const value = amount ?? existing?.amount;
+        if (!Number.isFinite(value) || value <= 0) return false;
+        const item = {...existing, id:existing?.id ?? uid(), merchant, merchantKey:canonicalMerchant(merchant),
+          amount:value, note:operation.description || existing?.note || '', cat:cats.some(([name]) => name === label) ? label : existing?.cat || expenseCat};
+        if (source) source.splice(index,1);
+        (day(dayKey).expenses ||= []).push(item);
+      }
+      save();
+      render();
+      return true;
+    }
+    if (section === 'asset') {
+      const def = current && extra.assetDefs.find(item => item.id === current.id);
+      if (action === 'delete') {
+        if (def.start === current.date) {
+          extra.assetDefs = extra.assetDefs.filter(item => item.id !== def.id);
+          for (const data of Object.values(store)) data.assets = (data.assets || []).filter(item => item.id !== def.id);
+        } else def.end = current.date;
+      } else {
+        if (amount != null && (!Number.isFinite(amount) || amount < 0)) return false;
+        if (action === 'create' && (amount == null || extra.assetDefs.some(item => !item.end && normalizeAssetName(item.name) === normalizeAssetName(title)))) return false;
+        const asset = def || {id:uid(), name:title, start:dayKey};
+        if (!def) extra.assetDefs.push(asset);
+        if (title && def && title !== def.name) {
+          asset.name = title;
+          for (const data of Object.values(store)) for (const item of data.assets || []) if (item.id === asset.id) item.name = title;
+        }
+        if (amount != null) ensureAssetRecord(asset, date || key(today)).value = amount;
+      }
+      save(); saveExtra(); render();
+      return true;
+    }
+    if (section === 'location' || section === 'lastTime') {
+      const isLocation = section === 'location';
+      const list = isLocation ? extra.whereItems : extra.lastTimes;
+      const index = current ? list.findIndex(item => item.id === current.id) : -1;
+      if (action === 'delete') list.splice(index,1);
+      else {
+        const item = index < 0 ? {id:uid(),name:title} : list[index];
+        if (isLocation && !place && !item.place) return false;
+        if (index < 0 && list.some(record => record.name === title)) return false;
+        if (title) item.name = title;
+        if (isLocation) item.place = place || item.place;
+        else {
+          item.date = dayKey;
+          if (Number.isInteger(intervalDays) && intervalDays > 0) item.intervalDays = intervalDays;
+          if (item.intervalDays) item.nextDue = datePlus(dayKey,item.intervalDays);
+        }
+        if (index < 0) list.unshift(item);
+      }
+      saveExtra(); render();
+      return true;
+    }
     if (section === 'confirmation') {
       if (action === 'create') {
         if (typeof operation.important !== 'boolean') return false;
@@ -222,7 +305,12 @@
 
     const field = section === 'todo' ? 'todos' : 'carry';
     if (action === 'create') {
-      (day(dayKey).carry ||= []).push({id:uid(),text:title,packed:false,position:'',hidden:false});
+      const id = uid();
+      (day(dayKey).carry ||= []).push({id,text:title,packed:false,position:'',hidden:false});
+      if (operation.recurring === true) {
+        extra.carryDefaults.push({id,text:title,start:dayKey});
+        saveExtra();
+      }
     } else {
       const source = day(current.date)[field];
       const index = source.findIndex(item => item.id === current.id);
@@ -235,6 +323,13 @@
       } else {
         if (recurring && dayKey !== current.date) return false;
         if (title) item.text = title;
+        if (section === 'carry' && (operation.recurring !== undefined || recurring)) {
+          const def = extra.carryDefaults.find(record => record.id === item.id);
+          if (operation.recurring === false && def) extra.carryDefaults = extra.carryDefaults.filter(record => record.id !== item.id);
+          else if (def) def.text = item.text;
+          else if (operation.recurring === true) extra.carryDefaults.push({id:item.id,text:item.text,start:dayKey});
+          saveExtra();
+        }
         if (section === 'todo' && time) item.time = time;
         if (section === 'todo' && todoCats.some(([name]) => name === label)) item.cat = label;
         if (dayKey !== current.date) {
@@ -283,7 +378,7 @@
   function addTodo(){const i=$('#todo'),v=i.value.trim();if(!v)return;day().todos.push({id:uid(),text:v,cat:todoCat,done:false});i.value='';save();render()}
   $('#addTodo').onclick=addTodo; $('#todo').onkeydown=e=>{if(e.key==='Enter')addTodo()};
 
-  function carryFor(){const d=day();d.carry||=[];extra.carryDefaults.forEach(x=>{if(!d.carry.some(v=>v.id===x.id))d.carry.push({id:x.id,text:x.text,packed:false,position:'',hidden:false})});return d.carry.filter(x=>!x.hidden)}
+  function carryFor(){const d=day();d.carry||=[];extra.carryDefaults.forEach(x=>{if((!x.start||x.start<=selected)&&!d.carry.some(v=>v.id===x.id))d.carry.push({id:x.id,text:x.text,packed:false,position:'',hidden:false})});return d.carry.filter(x=>!x.hidden)}
   function renderCarry(){
     const items=carryFor();$('#carryList').innerHTML=items.map(x=>{const recurring=extra.carryDefaults.some(v=>v.id===x.id);return `<div class="carryRow ${x.packed?'done':''}"><button class="tick" data-carry-check="${x.id}">${x.packed?icons.check:''}</button><span>${esc(x.text)}</span><input data-carry-place="${x.id}" value="${esc(x.position||'')}" placeholder="放在哪里"><details><summary>···</summary><div><button data-carry-today="${x.id}">今天不带</button><button data-carry-always="${x.id}">${recurring?'取消常带':'设为常带'}</button><button data-carry-delete="${x.id}">删除</button></div></details></div>`}).join('')||'<p class="empty">今天还没有要带的物品。</p>';
     $$('[data-carry-check]').forEach(b=>b.onclick=()=>{const x=day().carry.find(x=>x.id===b.dataset.carryCheck);x.packed=!x.packed;save();renderCarry()});$$('[data-carry-place]').forEach(i=>i.onchange=()=>{day().carry.find(x=>x.id===i.dataset.carryPlace).position=i.value.trim();save()});
