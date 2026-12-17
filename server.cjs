@@ -26,12 +26,7 @@ CREATE TABLE IF NOT EXISTS preferences (
 CREATE TABLE IF NOT EXISTS app_states (
  owner TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS evidence (
- owner TEXT NOT NULL, day TEXT NOT NULL, check_id TEXT NOT NULL,
- check_text TEXT NOT NULL DEFAULT '', content_type TEXT NOT NULL,
- image BYTEA NOT NULL, uploaded_at TEXT NOT NULL,
- PRIMARY KEY(owner, day, check_id)
-);`;
+`;
 // Serialize reads and writes for each browser; keep revision and records atomic.
 async function transaction(owner, work) {
  const client = await db.connect();
@@ -71,12 +66,10 @@ app.use('/api', (req, res, next) => {
   // 拒绝其他站点从浏览器发来的写请求；前端应和 API 使用同一网址。
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     if (req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'Cross-site request denied' });
-    const isEvidenceImage = req.path === '/evidence' && req.method === 'PUT' && req.is('image/*');
-    if (!isEvidenceImage && !req.is('application/json')) return res.status(415).json({ error: 'Use Content-Type: application/json' });
+    if (!req.is('application/json')) return res.status(415).json({ error: 'Use Content-Type: application/json' });
   }
   next();
 });
-app.use('/api/evidence', express.raw({ type: 'image/*', limit: '8mb' }));
 app.use('/api', express.json({ limit: '5mb' }));
 
 app.post('/api/assistant/transcribe', async (req,res) => {
@@ -187,37 +180,6 @@ app.get('/api/translate', async (req, res) => {
   } catch {
     res.status(503).json({ error: 'Translation temporarily unavailable' });
   }
-});
-
-app.get('/api/evidence', async (req, res) => {
-  const { day, checkId, view } = req.query;
-  if (typeof day !== 'string' || typeof checkId !== 'string' || !day || !checkId)
-    return res.status(400).json({ error: 'day and checkId are required' });
-  const row = (await db.query(
-    'SELECT check_text,content_type,image,uploaded_at FROM evidence WHERE owner=$1 AND day=$2 AND check_id=$3',
-    [req.owner, day, checkId]
-  )).rows[0];
-  if (!row) return res.json({ exists: false });
-  if (view === '1') {
-    res.set('Content-Type', row.content_type);
-    res.set('Content-Disposition', 'inline');
-    return res.send(row.image);
-  }
-  res.json({ exists: true, checkText: row.check_text, contentType: row.content_type, uploadedAt: row.uploaded_at });
-});
-app.put('/api/evidence', async (req, res) => {
-  const { day, checkId, checkText = '' } = req.query;
-  if (typeof day !== 'string' || typeof checkId !== 'string' || !day || !checkId || !Buffer.isBuffer(req.body) || !req.body.length)
-    return res.status(400).json({ error: 'Valid image, day and checkId are required' });
-  const contentType = req.get('content-type');
-  if (!/^image\/(?:jpeg|png|webp|gif|heic|heif)$/i.test(contentType || ''))
-    return res.status(415).json({ error: 'Unsupported image type' });
-  const uploadedAt = new Date().toISOString();
-  await db.query(
-    'INSERT INTO evidence(owner,day,check_id,check_text,content_type,image,uploaded_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(owner,day,check_id) DO UPDATE SET check_text=excluded.check_text, content_type=excluded.content_type, image=excluded.image, uploaded_at=excluded.uploaded_at',
-    [req.owner, day, checkId, String(checkText).slice(0, 500), contentType, req.body, uploadedAt]
-  );
-  res.json({ exists: true, checkText: String(checkText).slice(0, 500), contentType, uploadedAt });
 });
 
 /* Legacy Project 2 state endpoint retained below for record-by-record API use. */

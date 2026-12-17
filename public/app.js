@@ -401,38 +401,11 @@
 
   function renderChecks() {
     const items=checksFor();
-    $('#checks').innerHTML=[false,true].map(important=>`<section class="checkBox ${important?'important':''}"><header>${important?icons.lock:icons.sparkle}<span><b>${important?'重要确认':'轻松打卡'}</b><small>${important?'确认后才会完成':'点一下就好'}</small></span></header>${items.filter(c=>c.important===important).map(c=>`<div class="checkRow ${c.done?'done':''}"><button class="tick" data-check="${c.id}">${c.done?icons.check:''}</button><span>${esc(c.text)}</span><button class="evidenceBtn" data-evidence="${c.id}" data-evidence-text="${esc(c.text)}">照片</button></div>`).join('')||'<p class="checkEmpty">这一天没有待确认事项</p>'}</section>`).join('');
+    $('#checks').innerHTML=[false,true].map(important=>`<section class="checkBox ${important?'important':''}"><header>${important?icons.lock:icons.sparkle}<span><b>${important?'重要确认':'轻松打卡'}</b><small>${important?'确认后才会完成':'点一下就好'}</small></span></header>${items.filter(c=>c.important===important).map(c=>`<div class="checkRow ${c.done?'done':''}"><button class="tick" data-check="${c.id}">${c.done?icons.check:''}</button><span>${esc(c.text)}</span></div>`).join('')||'<p class="checkEmpty">这一天没有待确认事项</p>'}</section>`).join('');
     $$('[data-check]').forEach(b=>b.onclick=()=>{const c=items.find(x=>x.id===b.dataset.check);if(c.important&&!c.done){pending=c;$('#confirmText').textContent=`确定已经“${c.text}”了吗？`;$('#confirm').classList.add('open')}else{setCheckDone(c,!c.done);render()}});
-    bindEvidenceButtons();
   }
   $('#cancel').onclick=()=>$('#confirm').classList.remove('open');
   $('#yes').onclick=()=>{if(pending){setCheckDone(pending,true);pending=null;render()}$('#confirm').classList.remove('open')};
-
-  const evidenceCache=new Map();let evidenceTarget=null;
-  const evidenceKey=(date,id)=>`${date}:${id}`;
-  async function evidenceMeta(date,id){
-    const k=evidenceKey(date,id);if(evidenceCache.has(k))return evidenceCache.get(k);
-    try{const r=await fetch(`/api/evidence?day=${encodeURIComponent(date)}&checkId=${encodeURIComponent(id)}`,{cache:'no-store'});if(!r.ok)throw 0;const data=await r.json();evidenceCache.set(k,data);return data}catch{return {exists:false,error:true}}
-  }
-  function bindEvidenceButtons(){
-    $$('[data-evidence]').forEach(button=>{
-      const date=selected,id=button.dataset.evidence,text=button.dataset.evidenceText;
-      evidenceMeta(date,id).then(meta=>{if(button.isConnected&&selected===date){button.textContent=meta.exists?'查看照片':'拍摄 / 上传';button.classList.toggle('hasPhoto',!!meta.exists)}});
-      button.onclick=async()=>{evidenceTarget={date,id,text};const meta=await evidenceMeta(date,id);if(meta.exists)openEvidence(meta);else $('#photoChoice').classList.add('open')};
-    });
-  }
-  function openEvidence(meta){
-    if(!evidenceTarget)return;$('#photoTitle').textContent=evidenceTarget.text;$('#evidenceImage').src=`/api/evidence?day=${encodeURIComponent(evidenceTarget.date)}&checkId=${encodeURIComponent(evidenceTarget.id)}&view=1&t=${meta.uploadedAt}`;$('#photoTime').textContent=`拍摄或上传于 ${new Date(meta.uploadedAt).toLocaleString('zh-CN')}`;$('#photoChoice').classList.remove('open');$('#photoViewer').classList.add('open');
-  }
-  async function uploadEvidence(file){
-    if(!file||!evidenceTarget)return;if(!file.type.startsWith('image/'))return alert('请选择照片文件。');if(file.size>8*1024*1024)return alert('照片请控制在 8MB 以内。');
-    const target={...evidenceTarget};const buttons=$$(`[data-evidence="${CSS.escape(target.id)}"]`);buttons.forEach(b=>{b.disabled=true;b.textContent='上传中…'});$('#photoChoice').classList.remove('open');
-    try{const r=await fetch(`/api/evidence?day=${encodeURIComponent(target.date)}&checkId=${encodeURIComponent(target.id)}&checkText=${encodeURIComponent(target.text)}`,{method:'PUT',headers:{'Content-Type':file.type},body:file});if(!r.ok)throw new Error();const meta=await r.json();evidenceCache.set(evidenceKey(target.date,target.id),meta);evidenceTarget=target;renderChecks();renderUtilityTools();openEvidence(meta)}catch{alert('照片暂时没有上传成功，请稍后再试。');renderChecks();renderUtilityTools()}
-  }
-  $('#takePhoto').onclick=()=>$('#cameraInput').click();$('#uploadPhoto').onclick=()=>$('#uploadInput').click();
-  $('#cameraInput').onchange=e=>{uploadEvidence(e.target.files?.[0]);e.target.value=''};$('#uploadInput').onchange=e=>{uploadEvidence(e.target.files?.[0]);e.target.value=''};
-  $('#closePhotoChoice').onclick=()=>$('#photoChoice').classList.remove('open');$('#closePhotoViewer').onclick=()=>{$('#photoViewer').classList.remove('open');$('#evidenceImage').removeAttribute('src')};
-  $('#replacePhoto').onclick=()=>{$('#photoViewer').classList.remove('open');$('#photoChoice').classList.add('open')};
 
   function renderCheckManager(){
     $('#checkRows').innerHTML=extra.checkTemplates.map((x,i)=>`<div class="checkManageRow"><div class="checkManageMain"><input data-check-name="${i}" value="${esc(x.text)}" aria-label="待确认名称"><select data-check-important="${i}" aria-label="确认类型"><option value="false" ${!x.important?'selected':''}>轻松打卡</option><option value="true" ${x.important?'selected':''}>重要确认</option></select></div><div class="checkManageFoot"><label>开始日期 <input type="date" data-check-start="${i}" value="${esc(x.start || key(today))}" required></label><button class="del" data-delete-template="${i}" aria-label="删除">${icons.trash}</button></div></div>`).join('')||'<p class="empty">还没有待确认事项。</p>';
@@ -520,8 +493,7 @@
   function openLastOptions(id){editingLastId=id;const x=extra.lastTimes.find(v=>v.id===id);$('#lastOptionsInput').value=x?.intervalDays?`${x.intervalDays}天后`:'';$('#lastOptions').classList.add('open');setTimeout(()=>$('#lastOptionsInput').focus(),0)}
   $('#closeLastOptions').onclick=()=>$('#lastOptions').classList.remove('open');$('#saveLastOptions').onclick=()=>{if(saveLastInterval(editingLastId,$('#lastOptionsInput')))$('#lastOptions').classList.remove('open')};$('#lastOptions').onclick=e=>{if(e.target===$('#lastOptions'))$('#lastOptions').classList.remove('open')};
   function renderUtilityTools(){
-    const q=($('#whereSearch')?.value||'').trim().toLowerCase();$('#whereList').innerHTML=extra.whereItems.filter(x=>!q||`${x.name} ${x.place}`.toLowerCase().includes(q)).map(x=>`<div class="utilityRow"><span><b>${esc(x.name)}</b><small>${esc(x.place)}</small></span><button class="evidenceBtn" data-where-evidence="${x.id}">照片</button><button class="del" data-where-delete="${x.id}" aria-label="删除">${icons.trash}</button></div>`).join('')||'<p class="empty">还没有位置记录。</p>';
-    $$('[data-where-evidence]').forEach(async button=>{const item=extra.whereItems.find(x=>x.id===button.dataset.whereEvidence);if(!item)return;const date='where',id=`where-${item.id}`,text=`${item.name} · ${item.place}`;const meta=await evidenceMeta(date,id);button.textContent=meta.exists?'查看照片':'拍摄/上传';button.classList.toggle('hasPhoto',!!meta.exists);button.onclick=()=>{evidenceTarget={date,id,text};meta.exists?openEvidence(meta):$('#photoChoice').classList.add('open')}});
+    const q=($('#whereSearch')?.value||'').trim().toLowerCase();$('#whereList').innerHTML=extra.whereItems.filter(x=>!q||`${x.name} ${x.place}`.toLowerCase().includes(q)).map(x=>`<div class="utilityRow"><span><b>${esc(x.name)}</b><small>${esc(x.place)}</small></span><button class="del" data-where-delete="${x.id}" aria-label="删除">${icons.trash}</button></div>`).join('')||'<p class="empty">还没有位置记录。</p>';
     $('#lastList').innerHTML=extra.lastTimes.map(x=>`<div class="utilityRow lastRow"><span><b>${esc(x.name)}</b><small>${esc(x.date)} · ${agoText(x.date)}</small>${x.nextDue?`<small>${esc(x.nextDue)} · ${Math.max(0,Math.round((parseDay(x.nextDue)-today)/86400000))}天后 · 下次 ${esc(x.name)}</small>`:''}</span><label class="lastReminder">多久后提醒？<input data-last-interval="${x.id}" placeholder="例如 14天后" value="${x.intervalDays?`${x.intervalDays}天后`:''}"></label><div class="lastActions"><button class="lastMore" data-last-more="${x.id}" aria-label="提醒设置">•••</button><button data-last-now="${x.id}">记为今天</button><button class="del" data-last-delete="${x.id}" aria-label="删除">${icons.trash}</button></div></div>`).join('')||'<p class="empty">还没有记录过。</p>';
     $$('[data-where-delete]').forEach(b=>b.onclick=()=>{extra.whereItems=extra.whereItems.filter(x=>x.id!==b.dataset.whereDelete);saveExtra();renderUtilityTools()});
     $$('[data-last-now]').forEach(b=>b.onclick=()=>{const x=extra.lastTimes.find(x=>x.id===b.dataset.lastNow);x.date=key(today);if(x.intervalDays)x.nextDue=datePlus(x.date,x.intervalDays);saveExtra();renderUtilityTools()});$$('[data-last-delete]').forEach(b=>b.onclick=()=>{extra.lastTimes=extra.lastTimes.filter(x=>x.id!==b.dataset.lastDelete);saveExtra();renderUtilityTools()});$$('[data-last-interval]').forEach(i=>i.onchange=()=>saveLastInterval(i.dataset.lastInterval,i));$$('[data-last-more]').forEach(b=>b.onclick=()=>openLastOptions(b.dataset.lastMore));
