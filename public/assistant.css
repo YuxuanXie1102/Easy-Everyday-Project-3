@@ -193,3 +193,15 @@
 .ee-message-body > .ee-cancel,.ee-batch-card > .ee-cancel {
   display:block; width:fit-content; margin:8px 0 0; padding-inline:10px;
 }
+
+.ee-timetable fieldset { min-width:0; margin:8px 0; padding:8px; border:1px solid var(--line); border-radius:9px }
+.ee-timetable legend { font-size:12px; font-weight:650 }
+.ee-timetable label { display:grid; gap:3px; min-width:0; margin-bottom:7px; font-size:12px }
+.ee-timetable input,.ee-timetable select {
+  width:100%; min-width:0; padding:6px; border:1px solid var(--line); border-radius:6px;
+  background:var(--inner); color:var(--text); font:inherit; font-size:16px;
+}
+.ee-timetable-class,.ee-timetable-period { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.ee-timetable-class label:nth-of-type(2),.ee-timetable-class label:last-of-type { grid-column:1/-1 }
+.ee-timetable .ee-button-primary { margin-inline-start:auto }
+.ee-voice[aria-pressed=true] { color:var(--inner); background:var(--accent) }

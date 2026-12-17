@@ -344,7 +344,30 @@
     return true;
   }
 
+  function importAssistantTimetable({semesterStart,semesterEnd,classes}) {
+    const validDay = date => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+      const utc = new Date(date + 'T00:00:00Z');
+      return Number.isFinite(utc.getTime()) && utc.toISOString().slice(0,10) === date;
+    };
+    const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+    if (scheduleSnapshot || !validDay(semesterStart) || !validDay(semesterEnd) || semesterStart > semesterEnd ||
+        !Array.isArray(classes) || !classes.length || classes.length > 40 ||
+        classes.some(row => !Number.isInteger(row.weekday) || row.weekday < 0 || row.weekday > 6 ||
+          typeof row.name !== 'string' || !row.name.trim() || !validTime(row.start) || !validTime(row.end) || row.start >= row.end)) return false;
+    for (const row of classes) {
+      const item = {name:row.name.trim(),time:row.start + '–' + row.end,place:row.room?.trim() || '',semesterStart,semesterEnd};
+      const slot = extra.schedule[row.weekday] ||= [];
+      if (!slot.some(existing=>['name','time','place','semesterStart','semesterEnd'].every(field=>existing[field]===item[field]))) {
+        slot.push(item);
+      }
+    }
+    saveExtra();
+    renderSchedule();
+    return true;
+  }
   window.easyEverydayAssistant = Object.freeze({
+    importTimetable:importAssistantTimetable,
     records: assistantRecords,
     apply: applyAssistantOperation,
     labels: () => todoCats.map(([name]) => name),
@@ -604,7 +627,7 @@
   function showPage(id){$$('.page').forEach(p=>p.classList.toggle('active',p.id===id));window.scrollTo({top:0,behavior:'smooth'});setTimeout(randomizeCharacters,0)}
   const scheduleHTML=(x,del='')=>`<div class="scheduleItem"><b>${esc(x.name)}</b>${x.time?`<span>${icons.clock}${esc(x.time)}</span>`:''}${x.place?`<span>${icons.pin}${esc(x.place)}</span>`:''}${del}</div>`;
   const scheduleEditHTML=(x,i,j)=>`<div class="scheduleEditItem"><input class="scheduleEditName" data-se="${i},${j},name" value="${esc(x.name)}" aria-label="课程或活动名称"><label>${icons.clock}<input data-se="${i},${j},time" value="${esc(x.time||'')}" placeholder="时间"></label><label>${icons.pin}<input data-se="${i},${j},place" value="${esc(x.place||'')}" placeholder="地点"></label><button class="del" data-sdel="${i},${j}" aria-label="删除">${icons.trash}</button></div>`;
-  function renderSchedule(){const items=extra.schedule[parseDay(selected).getDay()]||[];$('#todaySchedule').innerHTML=items.length?items.slice(0,3).map(x=>scheduleHTML(x)).join('')+(items.length>3?`<small class="moreSchedule">还有 ${items.length-3} 项</small>`:''):'<p class="empty">这一天还没有固定安排。</p>';$('#weekEditor').innerHTML=weekNames.map((n,i)=>`<article class="card dayEdit"><h2>${n}</h2><div class="scheduleFields"><input data-sname="${i}" placeholder="课程或活动名称"><input data-stime="${i}" placeholder="时间，例如 10:00–11:30"><input data-splace="${i}" placeholder="地点"><button data-sadd="${i}">＋ 添加</button></div><div>${(extra.schedule[i]||[]).map((x,j)=>scheduleEditHTML(x,i,j)).join('')}</div></article>`).join('');$$('[data-sadd]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sadd,name=$(`[data-sname="${i}"]`).value.trim(),time=$(`[data-stime="${i}"]`).value.trim(),place=$(`[data-splace="${i}"]`).value.trim();if(name){extra.schedule[i].push({name,time,place});renderSchedule()}});$$('[data-se]').forEach(input=>input.oninput=()=>{const [i,j,field]=input.dataset.se.split(',');extra.schedule[+i][+j][field]=input.value});$$('[data-sdel]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.sdel.split(',').map(Number);extra.schedule[i].splice(j,1);renderSchedule()})}
+  function renderSchedule(){const items=(extra.schedule[parseDay(selected).getDay()]||[]).filter(item=>(!item.semesterStart||selected>=item.semesterStart)&&(!item.semesterEnd||selected<=item.semesterEnd));$('#todaySchedule').innerHTML=items.length?items.slice(0,3).map(x=>scheduleHTML(x)).join('')+(items.length>3?`<small class="moreSchedule">还有 ${items.length-3} 项</small>`:''):'<p class="empty">这一天还没有固定安排。</p>';$('#weekEditor').innerHTML=weekNames.map((n,i)=>`<article class="card dayEdit"><h2>${n}</h2><div class="scheduleFields"><input data-sname="${i}" placeholder="课程或活动名称"><input data-stime="${i}" placeholder="时间，例如 10:00–11:30"><input data-splace="${i}" placeholder="地点"><button data-sadd="${i}">＋ 添加</button></div><div>${(extra.schedule[i]||[]).map((x,j)=>scheduleEditHTML(x,i,j)).join('')}</div></article>`).join('');$$('[data-sadd]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sadd,name=$(`[data-sname="${i}"]`).value.trim(),time=$(`[data-stime="${i}"]`).value.trim(),place=$(`[data-splace="${i}"]`).value.trim();if(name){extra.schedule[i].push({name,time,place});renderSchedule()}});$$('[data-se]').forEach(input=>input.oninput=()=>{const [i,j,field]=input.dataset.se.split(',');extra.schedule[+i][+j][field]=input.value});$$('[data-sdel]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.sdel.split(',').map(Number);extra.schedule[i].splice(j,1);renderSchedule()})}
   let scheduleSnapshot=null;
   $('.hero>div:first-child').append($('.schedulePreview'));$('#openSchedule').textContent='编辑每周安排';$('#openSchedule').onclick=()=>{scheduleSnapshot=JSON.stringify(extra.schedule);renderSchedule();showPage('schedule')};$('#cancelSchedule').onclick=()=>{if(scheduleSnapshot)extra.schedule=JSON.parse(scheduleSnapshot);scheduleSnapshot=null;renderSchedule();showPage('home')};$('#saveSchedule').onclick=()=>{saveExtra();scheduleSnapshot=null;renderSchedule();showPage('home')};
   function render(){renderTop();renderCalendar();renderTodos();renderCarry();renderChecks();renderMeals();renderAssets();renderExpenses();renderSchedule();renderTools();bindAddTags();setTimeout(randomizeCharacters,0)}

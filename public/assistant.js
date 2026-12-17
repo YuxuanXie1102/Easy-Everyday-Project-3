@@ -2,7 +2,7 @@
   const copy = {
     en: {
       demo:'Try example cards', demoIntro:'Examples · no records are saved', demoCompleted:'Example confirmed. No record was saved.', assistant:'Easy Everyday Assistant', preview:'OpenAI · Dated tasks', open:'Open assistant', close:'Close assistant', you:'You',
-      greeting:'What would you like to organize?', placeholder:'Tell me what to do…', voice:'Voice input', attach:'Add photo or file', send:'Send',
+      greeting:'What would you like to organize?', placeholder:'Tell me what to do…', voice:'Voice input', attach:'Upload timetable image', send:'Send',
       examples:['Remind me to submit the assignment Friday at 3 PM.','Where are my headphones?','When did I last change the sheets?','Remind me to take the recycling out Friday.'],
       names:['New to-do','Item location','Last activity','New reminder','Save item location','Log completed activity'],
       fields:['Date','Time','Label','Last recorded location','Updated','Last done','Remind me on','At','Location','Recorded on','Completed on'],
@@ -16,7 +16,7 @@
     },
     'zh-CN': {
       demo:'查看示例卡片', demoIntro:'示例模式 · 不会保存记录', demoCompleted:'示例已确认，未保存记录。', assistant:'轻轻过一天助手', preview:'OpenAI · 日期待办', open:'打开助手', close:'关闭助手', you:'你',
-      greeting:'今天想整理些什么？', placeholder:'输入你想做的事…', voice:'语音输入', attach:'添加照片或文件', send:'发送',
+      greeting:'今天想整理些什么？', placeholder:'输入你想做的事…', voice:'语音输入', attach:'上传课表图片', send:'发送',
       examples:['提醒我周五下午三点交作业。','我的耳机放在哪里？','我上次什么时候换床单？','提醒我周五把回收垃圾拿出去。'],
       names:['新增待办','物品位置','上次活动','新增提醒','保存物品位置','记录已完成事项'],
       fields:['日期','时间','标签','上次记录的位置','更新于','上次完成','提醒日期','提醒时间','位置','记录日期','完成日期'],
@@ -30,7 +30,7 @@
     },
     'zh-TW': {
       demo:'查看示例卡片', demoIntro:'示例模式 · 不會儲存記錄', demoCompleted:'示例已確認，未儲存記錄。', assistant:'輕輕過一天助手', preview:'OpenAI · 日期待辦', open:'開啟助手', close:'關閉助手', you:'你',
-      greeting:'今天想整理些什麼？', placeholder:'輸入你想做的事…', voice:'語音輸入', attach:'加入照片或檔案', send:'傳送',
+      greeting:'今天想整理些什麼？', placeholder:'輸入你想做的事…', voice:'語音輸入', attach:'上傳課表圖片', send:'傳送',
       examples:['提醒我週五下午三點交作業。','我的耳機放在哪裡？','我上次什麼時候換床單？','提醒我週五把回收垃圾拿出去。'],
       names:['新增待辦','物品位置','上次活動','新增提醒','儲存物品位置','記錄已完成事項'],
       fields:['日期','時間','標籤','上次記錄的位置','更新於','上次完成','提醒日期','提醒時間','位置','記錄日期','完成日期'],
@@ -87,7 +87,7 @@
           <button class="ee-round ee-send" type="submit">${icon('send')}</button>
         </div>
         <p class="ee-compose-example"></p>
-        <input class="ee-attachment" type="file" accept="image/*,.pdf" hidden>
+        <input class="ee-attachment" type="file" accept="image/png,image/jpeg,image/webp" hidden>
       </form>
     </aside>`;
   document.body.append(root);
@@ -111,6 +111,7 @@
     catch {}
   }
   let selectedFile = null;
+  let recognition = null;
   let sending = false;
   let exampleMode = false;
 
@@ -566,6 +567,7 @@
       }
       if (entry.request != null) message('user').append(node('p','ee-bubble',entry.request));
       else if (entry.reply != null) message('assistant').append(node('p','ee-bubble',entry.reply));
+      else if (entry.timetable) renderTimetable(message('assistant'),entry);
       else if (entry.operations) renderBatch(message('assistant'), entry);
       else if (entry.action) renderOperation(message('assistant'), entry);
       else renderCard(message('assistant'), entry);
@@ -573,9 +575,195 @@
     thread.scrollTop = scroll;
   }
 
+  function mediaCopy() {
+    return ({
+      en:{voice:'Choose speaking language',listening:'Listening… tap the microphone to stop.',reviewVoice:'Review the text, then send.',voiceError:'Voice input is unavailable. Check your microphone permission or type your message.',image:'Timetable image',scan:'Reading the timetable…',imageError:'Could not read this timetable image. Try a clear JPG, PNG or WebP.',empty:'No weekly classes were found in this image.',title:'Import weekly timetable',period:'Semester dates (required)',semesterStart:'Semester starts',semesterEnd:'Semester ends',weekday:'Day',name:'Course name',start:'Class starts',end:'Class ends',room:'Room or location',save:'Save timetable',invalid:'Check both semester dates and each class’s day, name and times. Save or close any open weekly schedule editor first.',saved:'Weekly timetable saved.',remove:'Remove class'},
+      'zh-CN':{voice:'选择说话语言',listening:'正在听，再点一次麦克风停止。',reviewVoice:'确认转写文字后再发送。',voiceError:'语音输入暂不可用，请检查麦克风权限，或直接输入文字。',image:'课表图片',scan:'正在识别课表…',imageError:'无法读取这张课表，请试一张清楚的 JPG、PNG 或 WebP。',empty:'图片里没有识别到每周课程。',title:'导入每周课表',period:'学期起止日期（必填）',semesterStart:'学期开始',semesterEnd:'学期结束',weekday:'星期',name:'课程名称',start:'上课时间',end:'下课时间',room:'教室或地点',save:'保存课表',invalid:'请检查学期起止日期及每节课的星期、名称和时间。如果每周课表编辑器还开着，请先保存或关闭。',saved:'已保存每周课表。',remove:'移除这节课'},
+      'zh-TW':{voice:'選擇說話語言',listening:'正在聽，再點一次麥克風停止。',reviewVoice:'確認轉寫文字後再傳送。',voiceError:'語音輸入暫不可用，請檢查麥克風權限，或直接輸入文字。',image:'課表圖片',scan:'正在辨識課表…',imageError:'無法讀取這張課表，請試一張清楚的 JPG、PNG 或 WebP。',empty:'圖片中沒有辨識到每週課程。',title:'匯入每週課表',period:'學期起訖日期（必填）',semesterStart:'學期開始',semesterEnd:'學期結束',weekday:'星期',name:'課程名稱',start:'上課時間',end:'下課時間',room:'教室或地點',save:'儲存課表',invalid:'請檢查學期起訖日期及每堂課的星期、名稱和時間。如果每週課表編輯器還開著，請先儲存或關閉。',saved:'已儲存每週課表。',remove:'移除這堂課'},
+    })[document.documentElement.lang] || {voice:'Choose speaking language'};
+  }
+
+  function renderTimetable(body, entry) {
+    const copy = mediaCopy();
+    const table = node('form','ee-card ee-operation ee-operation-create ee-timetable');
+    body.append(table);
+    table.append(node('strong','ee-operation-title',copy.title));
+    if (entry.status) {
+      table.append(node('p','',entry.status === 'saved' ? copy.saved : ui().canceled));
+      return;
+    }
+    const timetable = entry.timetable;
+    const addField = (parent, item, key, label, type, required = true) => {
+      const field = node('label','',label);
+      const control = node(type === 'weekday' ? 'select' : 'input');
+      if (type === 'weekday') {
+        const empty = node('option','','—');
+        empty.value = '';
+        control.append(empty);
+        const formatter = new Intl.DateTimeFormat(document.documentElement.lang || 'zh-CN',{weekday:'long',timeZone:'UTC'});
+        for(let day=0;day<7;day++) {
+          const option = node('option','',formatter.format(new Date(Date.UTC(2026,0,4+day))));
+          option.value = String(day);
+          control.append(option);
+        }
+      } else {
+        control.type = type;
+        if (type === 'text') control.maxLength = 160;
+      }
+      control.required = required;
+      control.value = item[key] ?? '';
+      if (type === 'date' || type === 'time') {
+        control.onkeydown = event => { if (event.key === 'Enter') event.preventDefault(); };
+      }
+      control.oninput = () => {
+        item[key] = type === 'weekday' ? (control.value === '' ? null : Number(control.value)) : control.value;
+        saveHistory();
+      };
+      field.append(control);
+      parent.append(field);
+    };
+    const dates = node('fieldset','ee-timetable-period');
+    dates.append(node('legend','',copy.period));
+    addField(dates,timetable,'semesterStart',copy.semesterStart,'date');
+    addField(dates,timetable,'semesterEnd',copy.semesterEnd,'date');
+    table.append(dates);
+    const classes = node('div','ee-timetable-classes');
+    timetable.classes.forEach((row,index) => {
+      const group = node('fieldset','ee-timetable-class');
+      group.append(node('legend','',String(index+1)));
+      addField(group,row,'weekday',copy.weekday,'weekday');
+      addField(group,row,'name',copy.name,'text');
+      addField(group,row,'start',copy.start,'time');
+      addField(group,row,'end',copy.end,'time');
+      addField(group,row,'room',copy.room,'text',false);
+      if (timetable.classes.length > 1) group.append(button(copy.remove,()=>{
+        timetable.classes.splice(index,1);
+        saveHistory(); render();
+      }));
+      classes.append(group);
+    });
+    table.append(classes);
+    const feedback = node('p','ee-compose-note');
+    feedback.setAttribute('role','status');
+    const actions = node('div','ee-card-actions');
+    const confirm = node('button','ee-button ee-button-primary',copy.save);
+    confirm.type = 'submit';
+    actions.append(confirm);
+    table.append(feedback,actions);
+    table.onchange = () => { feedback.textContent = ''; };
+    table.onsubmit = event => {
+      event.preventDefault();
+      if (!window.easyEverydayAssistant.importTimetable(timetable)) {
+        feedback.textContent = copy.invalid;
+        return;
+      }
+      entry.status = 'saved';
+      saveHistory(); render();
+    };
+    body.append(button(ui().cancel,()=>{
+      entry.status = 'canceled';
+      saveHistory(); render();
+    },'ee-cancel'));
+  }
+
+  async function sendTimetable(file, request) {
+    if (sending) return;
+    const copy = mediaCopy();
+    sending = true;
+    const sendButton = get('.ee-send');
+    sendButton.disabled = true;
+    note.textContent = copy.scan;
+    try {
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Unsupported image');
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1,2200 / Math.max(bitmap.width,bitmap.height));
+      const canvas = node('canvas');
+      canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close();
+      const image = canvas.toDataURL('image/jpeg',0.88);
+      const response = await fetch('/api/assistant/timetable',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({image,note:request,locale:document.documentElement.lang}),
+      });
+      if (!response.ok) throw new Error('Timetable request failed');
+      const timetable = await response.json();
+      const sentAt = Date.now();
+      messages.push({request:copy.image + ': ' + file.name + (request ? '\n' + request : ''),sentAt});
+      if (timetable.classes?.length) messages.push({timetable,sentAt});
+      else messages.push({reply:copy.empty,sentAt});
+      selectedFile = null;
+      attachment.value = '';
+      input.value = '';
+      note.textContent = '';
+      saveHistory(); render();
+      thread.scrollTop = thread.scrollHeight;
+    } catch {
+      note.textContent = copy.imageError;
+      note.append(button(ui().clear,()=>{ selectedFile = null; attachment.value = ''; note.replaceChildren(); }));
+    } finally {
+      sending = false;
+      sendButton.disabled = false;
+    }
+  }
+
+  function startVoice(language) {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const copy = mediaCopy();
+    if (!Speech || sending) { note.textContent = copy.voiceError; return; }
+    const mic = get('.ee-voice');
+    const session = new Speech();
+    const initial = input.value.trim();
+    recognition = session;
+    session.lang = language;
+    session.continuous = true;
+    session.interimResults = true;
+    let failed = false;
+    session.onresult = event => {
+      if (recognition !== session) return;
+      const transcript = Array.from(event.results).map(result => result[0].transcript.trim()).join(' ');
+      input.value = [initial,transcript].filter(Boolean).join(' ').slice(0,input.maxLength);
+    };
+    session.onerror = event => {
+      if (recognition !== session || event.error === 'aborted') return;
+      failed = true;
+      note.textContent = copy.voiceError;
+    };
+    session.onend = () => {
+      if (recognition !== session) return;
+      recognition = null;
+      mic.setAttribute('aria-pressed','false');
+      if (!failed) note.textContent = copy.reviewVoice;
+    };
+    try {
+      session.start();
+      mic.setAttribute('aria-pressed','true');
+      note.textContent = copy.listening;
+    } catch {
+      recognition = null;
+      mic.setAttribute('aria-pressed','false');
+      note.textContent = copy.voiceError;
+    }
+  }
+
+  function stopVoice() {
+    const session = recognition;
+    if (!session) return;
+    recognition = null;
+    session.abort();
+    get('.ee-voice').setAttribute('aria-pressed','false');
+    note.textContent = mediaCopy().reviewVoice;
+  }
+
   async function send(request) {
-    if (sending || !request) return;
-    if (selectedFile) { note.textContent = ui().attachmentOnly; return; }
+    if (sending) return;
+    stopVoice();
+    if (selectedFile) return sendTimetable(selectedFile,request);
+    if (!request) return;
     sending = true;
     const sendButton = get('.ee-send');
     sendButton.disabled = true;
@@ -670,6 +858,7 @@
     if (!root.hidden) render();
   }
   function close() {
+    stopVoice();
     input.blur();
     root.hidden = true;
     document.body.classList.remove('ee-assistant-open');
@@ -688,12 +877,20 @@
   get('.ee-close').onclick = close;
   get('.ee-assistant-shade').onclick = () => { if (mobile.matches) close(); };
   root.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
-  root.querySelector('.ee-voice').onclick = () => { note.textContent = ui().voiceNote; };
-  root.querySelector('.ee-attach').onclick = () => attachment.click();
+  get('.ee-voice').setAttribute('aria-pressed','false');
+  get('.ee-voice').onclick = () => {
+    if (recognition) { recognition.stop(); return; }
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) { note.textContent = mediaCopy().voiceError; return; }
+    note.textContent = mediaCopy().voice + ' ';
+    for (const [name,language] of [['普通话','zh-CN'],['English','en-CA'],['國語','zh-TW']]) {
+      note.append(button(name,()=>startVoice(language)));
+    }
+  };
+  root.querySelector('.ee-attach').onclick = () => { if (!sending) attachment.click(); };
   attachment.onchange = () => {
     selectedFile = attachment.files[0] || null;
     note.replaceChildren();
-    if (selectedFile) note.append(document.createTextNode(`${ui().attached} ${selectedFile.name} `),
+    if (selectedFile) note.append(document.createTextNode(`${mediaCopy().image}: ${selectedFile.name} `),
       button(ui().clear, () => { selectedFile = null; attachment.value = ''; note.replaceChildren(); }));
   };
   composer.onsubmit = event => { event.preventDefault(); send(input.value.trim()); };
