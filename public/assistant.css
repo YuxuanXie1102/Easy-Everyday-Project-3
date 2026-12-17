@@ -232,3 +232,5 @@
 .ee-clear-dialog h3 { margin:0; font-size:17px }
 .ee-clear-dialog p { font-size:13px; color:var(--muted); margin:8px 0 14px }
 .ee-assistant .ee-danger { background:#9f3434; color:#fff; border-color:#9f3434 }
+
+.ee-preparing{margin:0;color:var(--muted);font-size:.8125rem;font-style:italic;font-weight:400}

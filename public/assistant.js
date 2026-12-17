@@ -10,7 +10,7 @@
       sampleDate:'Fri, Dec 18, 2026', olderDate:'Mon, Dec 14, 2026', location:'Front pocket of your backpack', homework:'Homework', demoTime:'3:00 PM',
       add:['Add to-do','','','Set reminder','Save location','Log activity'], edit:'Edit', review:'Review changes', cancel:'Cancel request',
       missing:'Missing', unset:'Not set', ask:'What time should I remind you? You can type, speak, or edit.',
-      need:'A time is required to set this reminder.', saved:'Added to your to-do list.', wait:'Preparing your draft…', error:'Could not reach the assistant. Your message is still here. Try again.', offline:'AI requests are unavailable in this local preview. Your input has been kept.', invalid:'Check the date (YYYY-MM-DD) and time (HH:mm).', attachmentOnly:'Photo and PDF analysis is still a preview. Remove the attachment to send a text request.', canceled:'Request canceled.',
+      need:'A time is required to set this reminder.', saved:'Added to your to-do list.', wait:'Preparing…', error:'Could not reach the assistant. Your message is still here. Try again.', offline:'AI requests are unavailable in this local preview. Your input has been kept.', invalid:'Check the date (YYYY-MM-DD) and time (HH:mm).', attachmentOnly:'Photo and PDF analysis is still a preview. Remove the attachment to send a text request.', canceled:'Request canceled.',
       voiceNote:'Voice control is shown for layout testing. Try typing instead.', attached:'Selected for preview:', clear:'Remove attachment',
       titleHint:'Show or hide full title', taskName:'Name',
     },
@@ -24,7 +24,7 @@
       sampleDate:'2026 年 12 月 18 日（周五）', olderDate:'2026 年 12 月 14 日（周一）', location:'背包前袋', homework:'作业', demoTime:'15:00',
       add:['添加待办','','','设置提醒','保存位置','记录活动'], edit:'编辑', review:'核对修改', cancel:'取消请求',
       missing:'缺少信息', unset:'未设置', ask:'几点提醒你？可以打字、说话，或点编辑补上。',
-      need:'设置提醒需要填写时间。', saved:'已添加到待办列表。', wait:'正在整理待办…', error:'暂时无法连接助手，原输入已保留，请重试。', offline:'当前本地预览无法调用 AI，原输入已保留。', invalid:'请核对日期（YYYY-MM-DD）和时间（HH:mm）。', attachmentOnly:'照片和 PDF 分析还在预览阶段，移除附件后可发送文字。', canceled:'已取消请求。',
+      need:'设置提醒需要填写时间。', saved:'已添加到待办列表。', wait:'正在处理…', error:'暂时无法连接助手，原输入已保留，请重试。', offline:'当前本地预览无法调用 AI，原输入已保留。', invalid:'请核对日期（YYYY-MM-DD）和时间（HH:mm）。', attachmentOnly:'照片和 PDF 分析还在预览阶段，移除附件后可发送文字。', canceled:'已取消请求。',
       voiceNote:'这里先展示语音入口，可以先用打字试用。', attached:'已选作预览：', clear:'移除附件',
       titleHint:'展开或收起完整标题', taskName:'名称',
     },
@@ -38,7 +38,7 @@
       sampleDate:'2026 年 12 月 18 日（週五）', olderDate:'2026 年 12 月 14 日（週一）', location:'背包前袋', homework:'作業', demoTime:'15:00',
       add:['新增待辦','','','設定提醒','儲存位置','記錄活動'], edit:'編輯', review:'核對修改', cancel:'取消請求',
       missing:'缺少資訊', unset:'未設定', ask:'幾點提醒你？可以打字、說話，或點編輯補上。',
-      need:'設定提醒需要填寫時間。', saved:'已新增至待辦清單。', wait:'正在整理待辦…', error:'暫時無法連線助手，原輸入已保留，請再試一次。', offline:'目前的本機預覽無法呼叫 AI，原輸入已保留。', invalid:'請核對日期（YYYY-MM-DD）和時間（HH:mm）。', attachmentOnly:'照片及 PDF 分析仍在預覽階段，移除附件後即可傳送文字。', canceled:'已取消請求。',
+      need:'設定提醒需要填寫時間。', saved:'已新增至待辦清單。', wait:'正在處理…', error:'暫時無法連線助手，原輸入已保留，請再試一次。', offline:'目前的本機預覽無法呼叫 AI，原輸入已保留。', invalid:'請核對日期（YYYY-MM-DD）和時間（HH:mm）。', attachmentOnly:'照片及 PDF 分析仍在預覽階段，移除附件後即可傳送文字。', canceled:'已取消請求。',
       voiceNote:'這裡先展示語音入口，可以先用打字試用。', attached:'已選作預覽：', clear:'移除附件',
       titleHint:'展開或收合完整標題', taskName:'名稱',
     },
@@ -123,6 +123,8 @@
   let selectedFile = null;
   let recognition = null;
   let sending = false;
+  let currentRequest = null;
+  const uploadRetries = new WeakMap();
   let exampleMode = false;
 
   function updateViewport() {
@@ -736,7 +738,20 @@
         thread.append(separator);
         previousDate = date;
       }
-      if (entry.request != null) message('user').append(node('p','ee-bubble',entry.request));
+      if (entry.request != null) {
+        message('user').append(node('p','ee-bubble',entry.request));
+        if (currentRequest === entry) {
+          const status = node('p','ee-preparing',entry.image ? mediaCopy().scan : c.wait);
+          status.setAttribute('role','status');
+          message('assistant').append(status);
+        } else if (entry.delivery) {
+          const feedback = message('assistant');
+          const copy = chatControlCopy();
+          feedback.append(node('p','ee-bubble',entry.image ? mediaCopy().imageError : copy.failed));
+          const retry = entry.image ? uploadRetries.get(entry) : () => send(entry.request,entry);
+          if (retry) feedback.append(button(copy.retry,retry));
+        }
+      }
       else if (entry.reply != null) message('assistant').append(node('p','ee-bubble',entry.reply));
       else if (entry.clearChat) renderClearChat(message('assistant'),entry);
       else if (entry.timetable) renderTimetable(message('assistant'),entry);
@@ -838,13 +853,38 @@
     },'ee-cancel'));
   }
 
-  async function sendTimetable(file, request) {
-    if (sending) return;
-    const copy = mediaCopy();
+  function beginRequest(entry, previous) {
+    if (!previous) messages.push(entry);
     sending = true;
-    const sendButton = get('.ee-send');
-    sendButton.disabled = true;
-    note.textContent = copy.scan;
+    currentRequest = entry;
+    entry.delivery = 'pending';
+    get('.ee-send').disabled = true;
+    note.textContent = '';
+    saveHistory();
+    render();
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function finishRequest(entry, succeeded) {
+    if (succeeded) delete entry.delivery;
+    else entry.delivery = 'failed';
+    currentRequest = null;
+    sending = false;
+    get('.ee-send').disabled = false;
+    saveHistory();
+    render();
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  async function sendTimetable(file, request, previous = null) {
+    if (sending || clearDialog.open) return;
+    const copy = mediaCopy();
+    const entry = previous || {request:copy.image + ': ' + file.name + (request ? '\n' + request : ''),sentAt:Date.now(),image:true};
+    selectedFile = null;
+    attachment.value = '';
+    uploadRetries.set(entry,()=>sendTimetable(file,request,entry));
+    beginRequest(entry,previous);
+    let succeeded = false;
     try {
       if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Unsupported image');
       const bitmap = await createImageBitmap(file);
@@ -865,21 +905,14 @@
       if (!response.ok) throw new Error('Timetable request failed');
       const timetable = await response.json();
       const sentAt = Date.now();
-      messages.push({request:copy.image + ': ' + file.name + (request ? '\n' + request : ''),sentAt});
       if (timetable.classes?.length) messages.push({timetable,sentAt});
       else messages.push({reply:copy.empty,sentAt});
-      selectedFile = null;
-      attachment.value = '';
-      note.textContent = '';
-      saveHistory(); render();
-      thread.scrollTop = thread.scrollHeight;
+      uploadRetries.delete(entry);
+      succeeded = true;
     } catch {
-      note.textContent = copy.imageError + ' ';
-      note.append(button(chatControlCopy().retry,()=>sendTimetable(file,request)));
-      note.append(button(ui().clear,()=>{ selectedFile = null; attachment.value = ''; note.replaceChildren(); }));
+      // The failed message and a retry action are rendered in the conversation.
     } finally {
-      sending = false;
-      sendButton.disabled = false;
+      finishRequest(entry,succeeded);
     }
   }
 
@@ -1070,14 +1103,14 @@
     return null;
   }
 
-  async function send(request) {
+  async function send(request, previous = null) {
     if (sending) return;
     if (recognition) {
       if (recognition.recorder?.state === 'recording') recognition.recorder.stop();
       return;
     }
     if (clearDialog.open) return;
-    if (selectedFile) {
+    if (selectedFile && !previous) {
       if (input.value.trim() === request) input.value = '';
       return sendTimetable(selectedFile,request);
     }
@@ -1102,27 +1135,26 @@
       thread.scrollTop = thread.scrollHeight;
       return;
     }
-    sending = true;
-    const sendButton = get('.ee-send');
-    sendButton.disabled = true;
-    note.textContent = ui().wait;
-    const activeBatch = messages.findLast(entry => entry.operations && entry.index < entry.operations.length);
-    const batchDraft = activeBatch?.current;
-    const prior = (batchDraft?.action === 'create' && !batchDraft.status ? batchDraft : pending);
-    const context = activeContext;
-    const answers = context ? [...context.turns, ...(context.question ? [{question:context.question,answer:request}] : [])].slice(-8) : null;
-    const savedCarry = messages.map(entry => entry.lastSaved || entry)
-      .findLast(entry => entry.section === 'carry' && entry.status === 'saved' && entry.action !== 'delete');
-    const recent = savedCarry ? {
-      section:'carry', title:savedCarry.title || savedCarry.target?.title, date:savedCarry.date || savedCarry.target?.date,
-    } : null;
-    const query = request.normalize('NFKC').toLowerCase();
-    const candidates = window.easyEverydayAssistant.records(null,null).sort((a,b) => {
-      const rank = item => (item.title && query.includes(item.title.normalize('NFKC').toLowerCase()) ? 8 : 0) +
-        (item.section === 'carry' || item.section === 'location' ? 4 : 0);
-      return rank(b) - rank(a) || (b.date || '').localeCompare(a.date || '');
-    }).slice(0,60);
+    const entry = previous || {request,sentAt:Date.now()};
+    beginRequest(entry,previous);
+    let succeeded = false;
     try {
+      const activeBatch = messages.findLast(entry => entry.operations && entry.index < entry.operations.length);
+      const batchDraft = activeBatch?.current;
+      const prior = (batchDraft?.action === 'create' && !batchDraft.status ? batchDraft : pending);
+      const context = activeContext;
+      const answers = context ? [...context.turns, ...(context.question ? [{question:context.question,answer:request}] : [])].slice(-8) : null;
+      const savedCarry = messages.map(entry => entry.lastSaved || entry)
+        .findLast(entry => entry.section === 'carry' && entry.status === 'saved' && entry.action !== 'delete');
+      const recent = savedCarry ? {
+        section:'carry', title:savedCarry.title || savedCarry.target?.title, date:savedCarry.date || savedCarry.target?.date,
+      } : null;
+      const query = request.normalize('NFKC').toLowerCase();
+      const candidates = window.easyEverydayAssistant.records(null,null).sort((a,b) => {
+        const rank = item => (item.title && query.includes(item.title.normalize('NFKC').toLowerCase()) ? 8 : 0) +
+          (item.section === 'carry' || item.section === 'location' ? 4 : 0);
+        return rank(b) - rank(a) || (b.date || '').localeCompare(a.date || '');
+      }).slice(0,60);
       const response = await fetch('/api/assistant/draft', {
         method:'POST',
         headers:{'Content-Type':'application/json'},
@@ -1139,7 +1171,6 @@
       const sentAt = Date.now();
       const operations = result.operations?.map(operation => ({...operation, matchedRecords:(operation.matches || []).map(index => candidates[index]).filter(Boolean)}));
       if (!Array.isArray(operations) || !operations.length) throw new Error('No operations');
-      messages.push({request, sentAt});
       if (operations.length > 1) {
         pending = null;
         if (context?.question) activeContext = {...context,turns:answers,question:null};
@@ -1173,17 +1204,11 @@
           messages.push(next);
         }
       }
-      saveHistory();
-      note.textContent = '';
-      render();
-      thread.scrollTop = thread.scrollHeight;
-    } catch (error) {
-      const copy = chatControlCopy();
-      note.textContent = copy.failed + ' ';
-      note.append(button(copy.retry,()=>send(request)));
+      succeeded = true;
+    } catch {
+      // Keep the original message visible and let the user retry it in place.
     } finally {
-      sending = false;
-      sendButton.disabled = false;
+      finishRequest(entry,succeeded);
     }
   }
   function applyCopy() {
