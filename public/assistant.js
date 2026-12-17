@@ -577,9 +577,9 @@
 
   function mediaCopy() {
     return ({
-      en:{voice:'Choose speaking language',listening:'Listening… tap the microphone to stop.',reviewVoice:'Review the text, then send.',voiceError:'Voice input is unavailable. Check your microphone permission or type your message.',image:'Timetable image',scan:'Reading the timetable…',imageError:'Could not read this timetable image. Try a clear JPG, PNG or WebP.',empty:'No weekly classes were found in this image.',title:'Import weekly timetable',period:'Semester dates (required)',semesterStart:'Semester starts',semesterEnd:'Semester ends',weekday:'Day',name:'Course name',start:'Class starts',end:'Class ends',room:'Room or location',save:'Save timetable',invalid:'Check both semester dates and each class’s day, name and times. Save or close any open weekly schedule editor first.',saved:'Weekly timetable saved.',remove:'Remove class'},
-      'zh-CN':{voice:'选择说话语言',listening:'正在听，再点一次麦克风停止。',reviewVoice:'确认转写文字后再发送。',voiceError:'语音输入暂不可用，请检查麦克风权限，或直接输入文字。',image:'课表图片',scan:'正在识别课表…',imageError:'无法读取这张课表，请试一张清楚的 JPG、PNG 或 WebP。',empty:'图片里没有识别到每周课程。',title:'导入每周课表',period:'学期起止日期（必填）',semesterStart:'学期开始',semesterEnd:'学期结束',weekday:'星期',name:'课程名称',start:'上课时间',end:'下课时间',room:'教室或地点',save:'保存课表',invalid:'请检查学期起止日期及每节课的星期、名称和时间。如果每周课表编辑器还开着，请先保存或关闭。',saved:'已保存每周课表。',remove:'移除这节课'},
-      'zh-TW':{voice:'選擇說話語言',listening:'正在聽，再點一次麥克風停止。',reviewVoice:'確認轉寫文字後再傳送。',voiceError:'語音輸入暫不可用，請檢查麥克風權限，或直接輸入文字。',image:'課表圖片',scan:'正在辨識課表…',imageError:'無法讀取這張課表，請試一張清楚的 JPG、PNG 或 WebP。',empty:'圖片中沒有辨識到每週課程。',title:'匯入每週課表',period:'學期起訖日期（必填）',semesterStart:'學期開始',semesterEnd:'學期結束',weekday:'星期',name:'課程名稱',start:'上課時間',end:'下課時間',room:'教室或地點',save:'儲存課表',invalid:'請檢查學期起訖日期及每堂課的星期、名稱和時間。如果每週課表編輯器還開著，請先儲存或關閉。',saved:'已儲存每週課表。',remove:'移除這堂課'},
+      en:{transcribing:'Converting speech to text…',noSpeech:'I couldn’t hear any speech. Try recording again.',listening:'Listening… tap the microphone to stop.',reviewVoice:'Review the text, then send.',voiceError:'Voice input is unavailable. Check your microphone permission or type your message.',image:'Timetable image',scan:'Reading the timetable…',imageError:'Could not read this timetable image. Try a clear JPG, PNG or WebP.',empty:'No weekly classes were found in this image.',title:'Import weekly timetable',period:'Semester dates (required)',semesterStart:'Semester starts',semesterEnd:'Semester ends',weekday:'Day',name:'Course name',start:'Class starts',end:'Class ends',room:'Room or location',save:'Save timetable',invalid:'Check both semester dates and each class’s day, name and times. Save or close any open weekly schedule editor first.',saved:'Weekly timetable saved.',remove:'Remove class'},
+      'zh-CN':{transcribing:'正在转写语音…',noSpeech:'没有听到清楚的人声，请再录一次。',listening:'正在听，再点一次麦克风停止。',reviewVoice:'确认转写文字后再发送。',voiceError:'语音输入暂不可用，请检查麦克风权限，或直接输入文字。',image:'课表图片',scan:'正在识别课表…',imageError:'无法读取这张课表，请试一张清楚的 JPG、PNG 或 WebP。',empty:'图片里没有识别到每周课程。',title:'导入每周课表',period:'学期起止日期（必填）',semesterStart:'学期开始',semesterEnd:'学期结束',weekday:'星期',name:'课程名称',start:'上课时间',end:'下课时间',room:'教室或地点',save:'保存课表',invalid:'请检查学期起止日期及每节课的星期、名称和时间。如果每周课表编辑器还开着，请先保存或关闭。',saved:'已保存每周课表。',remove:'移除这节课'},
+      'zh-TW':{transcribing:'正在轉寫語音…',noSpeech:'沒有聽到清楚的人聲，請再錄一次。',listening:'正在聽，再點一次麥克風停止。',reviewVoice:'確認轉寫文字後再傳送。',voiceError:'語音輸入暫不可用，請檢查麥克風權限，或直接輸入文字。',image:'課表圖片',scan:'正在辨識課表…',imageError:'無法讀取這張課表，請試一張清楚的 JPG、PNG 或 WebP。',empty:'圖片中沒有辨識到每週課程。',title:'匯入每週課表',period:'學期起訖日期（必填）',semesterStart:'學期開始',semesterEnd:'學期結束',weekday:'星期',name:'課程名稱',start:'上課時間',end:'下課時間',room:'教室或地點',save:'儲存課表',invalid:'請檢查學期起訖日期及每堂課的星期、名稱和時間。如果每週課表編輯器還開著，請先儲存或關閉。',saved:'已儲存每週課表。',remove:'移除這堂課'},
     })[document.documentElement.lang] || {voice:'Choose speaking language'};
   }
 
@@ -711,42 +711,71 @@
     }
   }
 
-  function startVoice(language) {
-    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  async function startVoice() {
     const copy = mediaCopy();
-    if (!Speech || sending) { note.textContent = copy.voiceError; return; }
-    const mic = get('.ee-voice');
-    const session = new Speech();
-    const initial = input.value.trim();
-    recognition = session;
-    session.lang = language;
-    session.continuous = true;
-    session.interimResults = true;
-    let failed = false;
-    session.onresult = event => {
-      if (recognition !== session) return;
-      const transcript = Array.from(event.results).map(result => result[0].transcript.trim()).join(' ');
-      input.value = [initial,transcript].filter(Boolean).join(' ').slice(0,input.maxLength);
-    };
-    session.onerror = event => {
-      if (recognition !== session || event.error === 'aborted') return;
-      failed = true;
+    if (sending || recognition) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       note.textContent = copy.voiceError;
-    };
-    session.onend = () => {
+      return;
+    }
+    const session = {controller:new AbortController(),stream:null,recorder:null,timer:null};
+    recognition = session;
+    const mic = get('.ee-voice');
+    const finish = message => {
       if (recognition !== session) return;
-      recognition = null;
-      mic.setAttribute('aria-pressed','false');
-      if (!failed) note.textContent = copy.reviewVoice;
+      stopVoice();
+      note.textContent = message;
     };
     try {
-      session.start();
+      session.stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      if (recognition !== session) {
+        session.stream.getTracks().forEach(track=>track.stop());
+        return;
+      }
+      const mimeType = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus']
+        .find(type=>MediaRecorder.isTypeSupported(type));
+      session.recorder = new MediaRecorder(session.stream,{...(mimeType ? {mimeType} : {}),audioBitsPerSecond:48000});
+      const chunks = [];
+      session.recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      session.recorder.onerror = () => finish(copy.voiceError);
+      session.recorder.onstop = async () => {
+        clearTimeout(session.timer);
+        session.stream.getTracks().forEach(track=>track.stop());
+        if (recognition !== session) return;
+        mic.setAttribute('aria-pressed','false');
+        note.textContent = copy.transcribing;
+        try {
+          const type = (chunks[0]?.type || session.recorder.mimeType).split(';')[0];
+          const blob = new Blob(chunks,{type});
+          if (!blob.size || blob.size > 1750000) throw new Error('Invalid recording');
+          const audio = await new Promise((resolve,reject)=>{
+            const reader = new FileReader();
+            reader.onload = ()=>resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          if (recognition !== session) return;
+          const response = await fetch('/api/assistant/transcribe',{
+            method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({audio}),signal:session.controller.signal,
+          });
+          if (!response.ok) throw new Error('Transcription request failed');
+          const {text} = await response.json();
+          if (recognition !== session) return;
+          if (!text) { finish(copy.noSpeech); return; }
+          input.value = [input.value.trim(),text].filter(Boolean).join(' ').slice(0,input.maxLength);
+          finish(copy.reviewVoice);
+          input.focus();
+        } catch {
+          finish(copy.voiceError);
+        }
+      };
+      session.recorder.start();
+      session.timer = setTimeout(()=>{ if (session.recorder.state === 'recording') session.recorder.stop(); },60000);
       mic.setAttribute('aria-pressed','true');
       note.textContent = copy.listening;
     } catch {
-      recognition = null;
-      mic.setAttribute('aria-pressed','false');
-      note.textContent = copy.voiceError;
+      finish(copy.voiceError);
     }
   }
 
@@ -754,14 +783,19 @@
     const session = recognition;
     if (!session) return;
     recognition = null;
-    session.abort();
+    clearTimeout(session.timer);
+    session.controller.abort();
+    if (session.recorder?.state === 'recording') session.recorder.stop();
+    session.stream?.getTracks().forEach(track=>track.stop());
     get('.ee-voice').setAttribute('aria-pressed','false');
-    note.textContent = mediaCopy().reviewVoice;
   }
 
   async function send(request) {
     if (sending) return;
-    stopVoice();
+    if (recognition) {
+      if (recognition.recorder?.state === 'recording') recognition.recorder.stop();
+      return;
+    }
     if (selectedFile) return sendTimetable(selectedFile,request);
     if (!request) return;
     sending = true;
@@ -879,12 +913,8 @@
   root.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
   get('.ee-voice').setAttribute('aria-pressed','false');
   get('.ee-voice').onclick = () => {
-    if (recognition) { recognition.stop(); return; }
-    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) { note.textContent = mediaCopy().voiceError; return; }
-    note.textContent = mediaCopy().voice + ' ';
-    for (const [name,language] of [['普通话','zh-CN'],['English','en-CA'],['國語','zh-TW']]) {
-      note.append(button(name,()=>startVoice(language)));
-    }
+    if (recognition?.recorder?.state === 'recording') recognition.recorder.stop();
+    else if (!recognition) startVoice();
   };
   root.querySelector('.ee-attach').onclick = () => { if (!sending) attachment.click(); };
   attachment.onchange = () => {

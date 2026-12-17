@@ -113,10 +113,10 @@
 @media (min-width:1000px) {
   :root { --ee-side-width:clamp(340px,33vw,440px) }
   .ee-assistant-panel { width:var(--ee-side-width) }
-  body.ee-assistant-open { padding-right:var(--ee-side-width) }
-  body.ee-assistant-open > header { padding-inline:18px }
-  body.ee-assistant-open .shell { grid-template-columns:126px minmax(0,1fr); column-gap:16px; padding-inline:14px }
-  body.ee-assistant-open .hero { grid-template-columns:minmax(0,1fr) }
+
+
+
+
 }
 @media (min-width:781px) and (max-width:999px) {
   .ee-assistant-shade { display:block }

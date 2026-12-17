@@ -229,4 +229,33 @@ async function readTimetable(input, client) {
   }
 }
 
-module.exports = { draftTask, readTimetable, validDate, validTime };
+async function transcribeVoice(input, client) {
+  const {audio} = input ?? {};
+  const source = typeof audio === 'string' && audio.length <= 2400000 ?
+    /^data:audio\/(webm|mp4|ogg|wav);base64,([a-zA-Z0-9+/=]+)$/.exec(audio) : null;
+  if (!source) return {status:400,body:{error:'invalid_audio'}};
+  if (!process.env.OPENAI_API_KEY) return {status:503,body:{error:'assistant_unavailable'}};
+  if (!allowed(client)) return {status:429,body:{error:'too_many_requests'}};
+  try {
+    const [,extension,encoded] = source;
+    const form = new FormData();
+    form.append('file',new Blob([Buffer.from(encoded,'base64')],{type:'audio/'+extension}),'voice.'+extension);
+    form.append('model',process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-transcribe');
+    form.append('prompt','Transcribe the speech in its original languages. The speaker may switch between Mandarin and English mid-sentence. Preserve spoken English names and words as English when clear, and preserve numbers and times. Do not translate or add unspoken text.');
+    const response = await fetch('https://api.openai.com/v1/audio/transcriptions',{
+      method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY},
+      body:form,signal:AbortSignal.timeout(30000),
+    });
+    if (!response.ok) {
+      const problem = await response.json().catch(()=>null);
+      console.warn('Voice upstream status:',response.status,problem?.error?.code ?? '');
+      return {status:502,body:{error:'assistant_upstream'}};
+    }
+    const result = await response.json();
+    return {status:200,body:{text:typeof result.text === 'string' ? result.text.trim() : ''}};
+  } catch (error) {
+    console.warn('Voice request failed:',error.name);
+    return {status:502,body:{error:'assistant_upstream'}};
+  }
+}
+module.exports = { draftTask, readTimetable, transcribeVoice, validDate, validTime };

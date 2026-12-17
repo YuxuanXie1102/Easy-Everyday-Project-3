@@ -1,6 +1,6 @@
 'use strict';
 
-const { draftTask, readTimetable } = require('./assistant-api.cjs');
+const { draftTask, readTimetable, transcribeVoice } = require('./assistant-api.cjs');
 
 // Easy Everyday — PostgreSQL backend (Node.js + Express + Neon)
 const express = require('express');
@@ -79,6 +79,10 @@ app.use('/api', (req, res, next) => {
 app.use('/api/evidence', express.raw({ type: 'image/*', limit: '8mb' }));
 app.use('/api', express.json({ limit: '5mb' }));
 
+app.post('/api/assistant/transcribe', async (req,res) => {
+  const result = await transcribeVoice(req.body, req.ip);
+  res.status(result.status).json(result.body);
+});
 app.post('/api/assistant/timetable', async (req,res) => {
   const result = await readTimetable(req.body, req.ip);
   res.status(result.status).json(result.body);
