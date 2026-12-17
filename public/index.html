@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>轻轻过一天</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=12">
 <link rel="stylesheet" href="assistant.css?v=10">
 </head>
 <body>
@@ -131,22 +131,14 @@
 <div class="intro">
 <small>RECORDS</small>
 <h1>我的记录</h1>
-<p>饮食、资产和消费，分类收在一起。</p>
+<p>查看资产和消费记录。</p>
 </div>
 <div class="tabs">
-<button class="active" data-tab="food">饮食</button>
-<button data-tab="assets">资产</button>
+<button class="active" data-tab="assets">资产</button>
 <button data-tab="expense">记账</button>
 </div>
-<article class="card tab active" id="food">
-<div class="title">
-<h2>饮食与饮水</h2>
-<button id="manageMeals">编辑餐次</button>
-</div>
-<div class="grid" id="meals">
-</div>
-</article>
-<article class="card tab" id="assets">
+
+<article class="card tab active" id="assets">
 <div class="title">
 <h2>资产记录</h2>
 <div class="assetTitleActions"><button id="allAssetTrend">查看全部走势</button><button id="addAsset">添加资产</button></div>
@@ -190,22 +182,12 @@
 <div>
 <small>TOOLS</small>
 <h1>轻松小工具</h1>
-<p>实用清单和轻松选择，都收在这里。</p>
+<p>购物清单、物品位置和日常提醒。</p>
 </div>
 <button id="openToolPicker">切换工具</button>
 </div>
-<article class="card tool toolView active" id="randomTool">
-<div>
-<h2>吃什么呢</h2>
-<textarea id="choices">麻辣烫&#10;寿司&#10;越南粉&#10;三明治</textarea>
-<button id="pick">✦ 帮我选择</button>
-</div>
-<aside>
-<small>这次就选</small>
-<b id="result">等待选择</b>
-</aside>
-</article>
-<article class="card toolView shoppingTool" id="shoppingTool">
+
+<article class="card toolView shoppingTool active" id="shoppingTool">
 <div class="title">
 <h2>购物清单</h2>
 <small id="shoppingSaved">自动保存</small>
@@ -213,21 +195,7 @@
 <textarea id="shoppingList" placeholder="一行写一件想买的东西…">
 </textarea>
 </article>
-<article class="card toolView utilityTool cookTool" id="cookTool">
-<div class="title"><h2>今天做什么饭？</h2><small id="cookDate"></small></div>
-<div class="pantryGroup" id="ingredientGroup">
-  <b>食材</b>
-  <div class="pantryAdd"><input id="pantryInput" placeholder="输入食材，用逗号或顿号分隔"><button id="addPantry">＋ 添加</button></div>
-  <div id="pantryList" class="pantryList"></div>
-</div>
-<div class="pantryGroup spiceGroup" id="spiceGroup">
-  <b>调料</b>
-  <div class="pantryAdd"><input id="spiceInput" placeholder="输入调料，用逗号或顿号分隔"><button id="addSpice">＋ 添加</button></div>
-  <div id="spiceList" class="pantryList"></div>
-</div>
-<div class="menuHeading"><h3>今日食谱</h3><button id="refreshMenu" class="softBtn">换一组今日食谱</button></div>
-<div id="dailyMenu" class="dailyMenu"></div>
-</article>
+
 <article class="card toolView utilityTool" id="whereTool">
 <div class="title">
 <h2>东西在哪</h2>
@@ -255,12 +223,7 @@
 <div id="lastList" class="utilityList">
 </div>
 </article>
-<div class="toolView" id="debtTool">
-<div class="debtColumns">
-<article class="card debtBoard"><div class="title"><h2>我欠朋友</h2><button data-new-debt="owe">＋ 添加</button></div><div id="oweProjects"></div></article>
-<article class="card debtBoard"><div class="title"><h2>朋友欠我</h2><button data-new-debt="owed">＋ 添加</button></div><div id="owedProjects"></div></article>
-</div>
-</div>
+
 <article class="card toolView utilityTool" id="forgetTool">
 <div class="title"><h2>今天别忘了</h2><small id="forgetSaved">今天的小便签</small></div>
 <textarea id="forgetEditor" placeholder="一行写一件今天别忘了的事情…"></textarea>
@@ -327,11 +290,6 @@
 <small>待办完成</small>
 </span>
 <span>
-<b id="rFood">
-</b>
-<small>饮食记录</small>
-</span>
-<span>
 <b id="rMoney">
 </b>
 <small>当日支出</small>
@@ -350,21 +308,9 @@
 <div id="checkRows">
 </div>
 <button id="newCheckTemplate">添加一项</button>
-<p class="tagHint">可设置仅当天、每天，或自定义每周生效日期。</p>
 </div>
 </div>
-<div class="overlay" id="mealManager">
-<div class="modal mealModal">
-<div class="title">
-<h2>编辑每日餐次</h2>
-<button id="closeMeals">✕</button>
-</div>
-<div id="mealRows">
-</div>
-<button id="newMeal">添加餐次</button>
-<p class="tagHint">餐次名称和数量可自由调整；删除餐次不会删除过去的饮食记录。</p>
-</div>
-</div>
+
 <div class="overlay" id="toolPicker">
 <div class="modal toolPickerModal">
 <div class="title">
@@ -374,16 +320,11 @@
 <h3>实用型小工具</h3>
 <div class="toolChoices">
 <button class="toolChoice shoppingChoice" data-tool-choice="shopping">购物清单</button>
-<button class="toolChoice cookChoice" data-tool-choice="cook">今天做什么饭？</button>
 <button class="toolChoice whereChoice" data-tool-choice="where">东西在哪</button>
 <button class="toolChoice lastChoice" data-tool-choice="lasttime">上次是什么时候？</button>
-<button class="toolChoice debtChoice" data-tool-choice="debt">人情账</button>
 <button class="toolChoice forgetChoice" data-tool-choice="forget">今天别忘了</button>
 </div>
-<h3>运气型小工具</h3>
-<div class="toolChoices">
-<button class="toolChoice randomChoice" data-tool-choice="random">吃什么呢</button>
-</div>
+
 <button id="confirmTool">确定</button>
 </div>
 </div>
@@ -426,7 +367,7 @@
 <button id="replacePhoto">重新拍摄或上传</button>
 </div>
 </div>
-<script src="app.js?v=11">
+<script src="app.js?v=12">
 </script>
 <script src="assistant.js?v=11"></script>
 </body>
