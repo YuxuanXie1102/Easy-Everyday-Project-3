@@ -209,3 +209,13 @@
 .ee-location-results li + li { margin-top:9px }
 .ee-location-result-line { overflow-wrap:anywhere }
 .ee-location-result-line + .ee-location-result-line { margin-top:2px }
+
+.ee-assistant.is-closing .ee-assistant-panel {
+  animation:ee-assistant-exit 220ms cubic-bezier(.4,0,.6,1) both;
+  pointer-events:none;
+}
+.ee-assistant.is-closing > .ee-composer { visibility:hidden }
+@keyframes ee-assistant-exit { to { transform:translateX(100%) } }
+@media (prefers-reduced-motion:reduce) {
+  .ee-assistant.is-closing .ee-assistant-panel { animation:none }
+}

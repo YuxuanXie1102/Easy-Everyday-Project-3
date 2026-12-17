@@ -948,22 +948,40 @@
     input.setAttribute('aria-label',c.placeholder);
     if (!root.hidden) render();
   }
+  let closingTimer;
+  function finishClose() {
+    clearTimeout(closingTimer);
+    root.hidden = true;
+    root.classList.remove('is-closing');
+    document.body.classList.remove('ee-assistant-open');
+    launch.focus({preventScroll:true});
+  }
+
   function close() {
+    if (root.hidden || root.classList.contains('is-closing')) return;
     stopVoice();
     input.blur();
-    root.hidden = true;
-    document.body.classList.remove('ee-assistant-open');
     launch.setAttribute('aria-expanded','false');
-    launch.focus();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finishClose();
+      return;
+    }
+    root.classList.add('is-closing');
+    closingTimer = setTimeout(finishClose,300);
   }
+
+  panel.addEventListener('animationend',event=>{
+    if (event.target === panel && event.animationName === 'ee-assistant-exit' &&
+        root.classList.contains('is-closing')) finishClose();
+  });
   launch.onclick = () => {
+    if (!root.hidden) return;
     root.hidden = false;
-    document.body.classList.add('ee-assistant-open');
     launch.setAttribute('aria-expanded','true');
     updateViewport();
     render();
     thread.scrollTop = thread.scrollHeight;
-    get('.ee-close').focus();
+    get('.ee-close').focus({preventScroll:true});
   };
   get('.ee-close').onclick = close;
   get('.ee-assistant-shade').onclick = () => { if (mobile.matches) close(); };
