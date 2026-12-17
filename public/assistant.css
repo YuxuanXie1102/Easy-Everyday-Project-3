@@ -205,3 +205,7 @@
 .ee-timetable-class label:nth-of-type(2),.ee-timetable-class label:last-of-type { grid-column:1/-1 }
 .ee-timetable .ee-button-primary { margin-inline-start:auto }
 .ee-voice[aria-pressed=true] { color:var(--inner); background:var(--accent) }
+
+.ee-location-results li + li { margin-top:9px }
+.ee-location-result-line { overflow-wrap:anywhere }
+.ee-location-result-line + .ee-location-result-line { margin-top:2px }

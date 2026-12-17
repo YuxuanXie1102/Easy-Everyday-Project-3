@@ -344,9 +344,12 @@
     }
     if (!candidates.length && entry.action !== 'read') return {...entry, status:'empty'};
     if (entry.action === 'read') {
-      const lines = candidates.slice(0, 20).map(record => recordLabel(record, copy));
-      if (candidates.length > 20) lines.push(copy.more);
-      return {...entry, results:lines.length ? lines : [copy.empty]};
+      const lines = candidates.slice(0, 20).map(record =>
+        record.section === 'location' || (record.section === 'carry' && record.place)
+          ? {item:record.title, location:record.place}
+          : recordLabel(record,copy));
+      const hasMore = candidates.length > 20;
+      return {...entry, results:lines.length ? lines : [copy.empty], hasMore};
     }
     if (candidates.length > 20) return {reply:copy.more, sentAt};
     if (candidates.length === 1) {
@@ -393,9 +396,34 @@
       return;
     }
     if (entry.action === 'read') {
-      const list = node('ul','ee-operation-results');
-      for (const line of entry.results || []) list.append(node('li','',line));
+      const lang = document.documentElement.lang;
+      const labels = lang === 'en' ? ['Item','Location'] : ['物品','位置'];
+      const results = (entry.results || []).map(line => {
+        if (typeof line !== 'string') return line;
+        // Older chat entries stored locations as a single formatted string.
+        const fields = line.split(' · ');
+        if (fields.length === 3 && ['Item locations','东西在哪','東西在哪'].includes(fields[0])) {
+          return {item:fields[1],location:fields[2]};
+        }
+        return line;
+      });
+      const grouped = results.some(result => typeof result === 'object' && result !== null);
+      const list = node(grouped ? 'ol' : 'ul','ee-operation-results' + (grouped ? ' ee-location-results' : ''));
+      for (const result of results) {
+        if (!result || typeof result !== 'object') {
+          list.append(node('li','',result));
+          continue;
+        }
+        const item = node('li');
+        for (const [label,value] of [[labels[0],result.item],[labels[1],result.location]]) {
+          const row = node('div','ee-location-result-line');
+          row.append(node('strong','',label + (lang === 'en' ? ': ' : '：')),document.createTextNode(value || '—'));
+          item.append(row);
+        }
+        list.append(item);
+      }
       body.append(list);
+      if (entry.hasMore) body.append(node('p','ee-card-hint',copy.more));
       if (onAdvance) {
         const next = {en:'Next','zh-TW':'下一項','zh-CN':'下一项'}[document.documentElement.lang] || '下一项';
         body.append(button(next,onAdvance));
