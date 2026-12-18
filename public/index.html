@@ -89,7 +89,7 @@
 </article>
 <article class="card carryCard">
 <div class="title">
-<h2>出门检查 · 今天带了什么</h2>
+<h2>今天要带什么</h2>
 </div>
 <div class="carryAdd">
 <input id="carryName" placeholder="添加今天要带的物品">
@@ -168,7 +168,7 @@
 </div>
 </article>
 </section>
-<section class="page" id="billsPage"><div class="scheduleHead"><button id="closeBills">← 返回</button><div><h1>月度账单</h1><p>按月份查看，或筛选最近的记录。</p></div></div><article class="card"><div class="billFilters"><label>月份<input id="billMonth" type="month"></label><label>范围<select id="billRange"><option value="month">所选月份</option><option value="3">近三个月</option><option value="6">近半年</option><option value="12">近一年</option></select></label><label>标签<select id="billCat"><option value="">全部</option></select></label><label>商户<input id="billMerchant" placeholder="不区分大小写"></label><label>最低金额<input id="billMin" type="number" min="0" inputmode="decimal"></label><label>最高金额<input id="billMax" type="number" min="0" inputmode="decimal"></label></div><div id="billSummary"></div><div id="billResults"></div></article></section>
+<section class="page" id="billsPage"><div class="scheduleHead"><button id="closeBills">← 返回</button><div><h1>月度账单</h1></div></div><article class="card"><div class="billFilters"><label>月份<input id="billMonth" type="month"></label><label>范围<select id="billRange"><option value="month">所选月份</option><option value="3">近三个月</option><option value="6">近半年</option><option value="12">近一年</option></select></label><label>标签<select id="billCat"><option value="">全部</option></select></label><label>商户<input id="billMerchant" placeholder="不区分大小写"></label><label>最低金额<input id="billMin" type="number" min="0" inputmode="decimal"></label><label>最高金额<input id="billMax" type="number" min="0" inputmode="decimal"></label></div><div id="billSummary"></div><div id="billResults"></div></article></section>
 <section class="page" id="tools">
 <div class="intro toolIntro">
 <div>
@@ -302,7 +302,6 @@
 <h2>切换工具</h2>
 <button id="closeToolPicker">✕</button>
 </div>
-<h3>实用型小工具</h3>
 <div class="toolChoices">
 <button class="toolChoice shoppingChoice" data-tool-choice="shopping">购物清单</button>
 <button class="toolChoice whereChoice" data-tool-choice="where">东西在哪</button>
@@ -325,7 +324,7 @@
 <div class="trendTableWrap"><table class="trendTable"><thead><tr id="assetTrendHead"><th>日期</th><th>金额</th><th>涨跌</th></tr></thead><tbody id="assetTrendTable"></tbody></table></div>
 </div>
 </div>
-<script src="app.js?v=25">
+<script src="app.js?v=26">
 </script>
 <script src="assistant.js?v=20"></script>
 </body>
