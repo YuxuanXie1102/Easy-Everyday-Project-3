@@ -236,10 +236,10 @@
 .ee-preparing{margin:0;color:var(--muted);font-size:.8125rem;font-style:italic;font-weight:400}
 
 /* Inline task review cards */
-.ee-operation { box-sizing:border-box; padding:14px; overflow-wrap:anywhere }
+.ee-operation { box-sizing:border-box; padding:17px; overflow-wrap:anywhere }
 .ee-operation-title {
   display:inline-block; margin:0 0 8px; padding:3px 7px; border-radius:5px;
-  background:color-mix(in srgb,var(--ee-operation-color) 56%,var(--inner));
+  background:color-mix(in srgb,var(--ee-operation-color) 35%,#fff);
   font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.045em;
 }
 [data-dark=true] .ee-operation-title {
@@ -251,7 +251,9 @@
   gap:8px 12px; align-items:baseline; margin:0 0 8px;
 }
 .ee-operation-fields dt,.ee-result-count,.ee-location-value { color:var(--muted); font-size:.8rem }
-.ee-operation-fields dd { margin:0 }
+.ee-operation-fields dd { margin:0; font-size:.875rem; font-weight:550 }
+.ee-operation-fields .ee-operation-change strong { font-weight:600 }
+.ee-operation .ee-card-actions { border-top:1px solid var(--line); padding-top:10px }
 .ee-operation-fields .ee-confirmation-level { padding:0; border:0; margin:0 }
 .ee-operation-fields .ee-confirmation-level label { margin-inline-end:8px; font-size:.8rem }
 .ee-expense-change { background:var(--inner); padding:8px 10px; border-radius:9px; margin:0 0 10px }
