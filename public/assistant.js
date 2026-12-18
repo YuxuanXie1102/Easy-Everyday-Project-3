@@ -379,8 +379,12 @@
 
   function appendSavedStatus(body, action) {
     const lang = document.documentElement.lang;
-    const saved = lang === 'en' ? 'Saved ✅' : lang === 'zh-TW' ? '已儲存 ✅' : '已保存 ✅';
-    body.append(node('p','ee-saved-status ee-saved-' + action,saved));
+    const saved = lang === 'en' ? 'Saved' : lang === 'zh-TW' ? '已儲存' : '已保存';
+    const bubble = node('p','ee-bubble ee-saved-status ee-saved-' + action,saved);
+    const check = node('span','ee-saved-check');
+    check.setAttribute('aria-hidden','true');
+    bubble.append(check);
+    body.append(bubble);
   }
 
   function appendOperationHeader(card, entry, copy, progress) {

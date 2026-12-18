@@ -299,7 +299,13 @@
   .ee-operation dl.ee-operation-fields { grid-template-columns:minmax(55px,34%) minmax(0,1fr) }
 }
 
-.ee-saved-status { margin:0; font-size:13px; font-weight:600 }
+.ee-saved-status { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600 }
+.ee-saved-check {
+  display:inline-block; width:10px; height:5px; box-sizing:border-box;
+  border:solid currentColor; border-width:0 0 1.5px 1.5px;
+  transform:translateY(-1px) rotate(-45deg);
+}
+[data-dark=true] .ee-saved-status { background:var(--inner) }
 .ee-saved-create { color:#26523f }
 .ee-saved-update { color:#2c4f72 }
 .ee-saved-delete { color:#864039 }
