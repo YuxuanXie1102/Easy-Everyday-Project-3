@@ -111,7 +111,7 @@
 .ee-assistant .ee-demo-toggle { background:transparent; border-style:dashed }
 .ee-composer-row { min-width:0 }
 @media (min-width:1000px) {
-  :root { --ee-side-width:clamp(390px,36vw,500px) }
+  :root { --ee-side-width:clamp(340px,33vw,440px) }
   .ee-assistant-panel { width:var(--ee-side-width) }
 
 
@@ -173,7 +173,7 @@
 .ee-confirmation-level label { display:inline-flex; align-items:center; gap:4px; margin-inline-end:12px }
 
 .ee-message-assistant .ee-message-body:has(> .ee-operation, > .ee-batch-card) {
-  flex:1;
+  flex:0 1 344px;
 }
 .ee-batch-card {
   width:100%;
@@ -243,31 +243,57 @@
 
 .ee-preparing{margin:0;color:var(--muted);font-size:.8125rem;font-style:italic;font-weight:400}
 
-/* Inline task review cards */
-.ee-operation { box-sizing:border-box; padding:clamp(17px, 2vw, 21px); overflow-wrap:anywhere }
+/* Task card dimensions match the Figma review layouts. */
+.ee-operation { box-sizing:border-box; padding:18px; border-radius:16px; overflow-wrap:anywhere }
+.ee-operation-create { --ee-operation-color:#e6f2e7; --ee-operation-ink:#26523f }
+.ee-operation-update { --ee-operation-color:#e7eff8; --ee-operation-ink:#2c4f72 }
+.ee-operation-delete { --ee-operation-color:#f8e9e6; --ee-operation-ink:#864039 }
+.ee-operation-read { --ee-operation-color:#f0eaf7; --ee-operation-ink:#5b4478 }
+.ee-operation { background:var(--ee-operation-color); border-color:#d7e4da }
+[data-dark=true] .ee-operation { border-color:var(--line) }
+.ee-operation-header {
+  display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:13px;
+}
 .ee-operation-title {
-  display:inline-block; margin:0 0 8px; padding:3px 7px; border-radius:5px;
+  display:inline-block; margin:0; padding:7px 10px; border-radius:8px;
   background:color-mix(in srgb,var(--ee-operation-color) 35%,#fff);
-  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.045em;
+  color:var(--ee-operation-ink); font-size:12px; font-weight:600;
+  line-height:1.3; text-transform:uppercase;
 }
+.ee-operation-progress { margin:0; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums }
 [data-dark=true] .ee-operation-title {
-  background:color-mix(in srgb,var(--ee-operation-color) 23%,var(--inner));
+  background:color-mix(in srgb,var(--ee-operation-color) 23%,var(--inner)); color:var(--text);
 }
-.ee-record-title { margin:0 0 10px; font-size:1.22rem; line-height:1.24; font-weight:750 }
+.ee-record-title { margin:0 0 13px; font-size:23px; line-height:1.3; font-weight:700 }
 .ee-operation dl.ee-operation-fields {
-  grid-template-columns:minmax(50px,.72fr) minmax(0,1.28fr);
-  gap:8px 12px; align-items:baseline; margin:0 0 8px;
+  grid-template-columns:minmax(0,94px) minmax(0,1fr);
+  gap:11px 10px; align-items:baseline; margin:0; padding-top:10px;
 }
-.ee-operation-fields dt,.ee-result-count,.ee-location-value { color:var(--muted); font-size:.8rem }
-.ee-operation-fields dd { margin:0; font-size:.875rem; font-weight:550 }
-.ee-operation-fields .ee-operation-change strong { font-weight:600 }
-.ee-operation .ee-card-actions { border-top:1px solid var(--line); padding-top:10px }
+.ee-operation-fields dt { color:var(--muted); font-size:12px; font-weight:500 }
+.ee-operation-fields dd { margin:0; font-size:13px; font-weight:600 }
 .ee-operation-fields .ee-confirmation-level { padding:0; border:0; margin:0 }
-.ee-operation-fields .ee-confirmation-level label { margin-inline-end:8px; font-size:.8rem }
-.ee-expense-change { background:var(--inner); padding:8px 10px; border-radius:9px; margin:0 0 10px }
-.ee-expense-change strong { font-size:1.19rem }
-.ee-result-count { margin:0 0 8px }
-.ee-location-results { margin:0; padding-inline-start:1.6rem }
-.ee-location-results li { background:var(--inner); padding:7px 9px; border-radius:8px }
-.ee-location-results li::marker { font-weight:700 }
-.ee-operation-delete .ee-card-actions .ee-button-primary { background:#87423b; border-color:#87423b; color:#fff }
+.ee-operation-fields .ee-confirmation-level label { margin-inline-end:8px; font-size:12px }
+.ee-operation .ee-card-actions { border-top:1px solid var(--line); margin-top:13px; padding-top:13px }
+.ee-assistant .ee-operation .ee-card-actions .ee-button {
+  padding:7px 10px; border-radius:8px; font-size:12px; line-height:1.3;
+  background:var(--inner); color:var(--text);
+}
+.ee-assistant .ee-operation .ee-card-actions .ee-button-primary {
+  background:var(--ee-operation-ink); border-color:var(--ee-operation-ink); color:#fff;
+}
+.ee-expense-change { background:var(--inner); padding:10px; border-radius:10px; margin:0 0 13px }
+.ee-expense-change del { font-size:15px }
+.ee-expense-change strong { font-size:22px }
+.ee-result-count { margin:0 0 13px; color:var(--muted); font-size:13px }
+.ee-location-results { margin:0; padding:0; list-style-position:inside }
+.ee-location-results li { background:var(--inner); padding:11px; border-radius:10px; font-size:15px }
+.ee-location-results li + li { margin-top:13px }
+.ee-location-results li::marker { font-weight:600 }
+.ee-location-value { color:var(--muted); font-size:13px }
+.ee-operation-delete .ee-card-hint { font-size:14px; font-weight:600 }
+.ee-label-affected { border-top:1px solid var(--line); padding-top:10px }
+@media (max-width:400px) {
+  .ee-operation { padding:14px }
+  .ee-record-title { font-size:20px }
+  .ee-operation dl.ee-operation-fields { grid-template-columns:minmax(55px,34%) minmax(0,1fr) }
+}

@@ -373,7 +373,15 @@
     return entry;
   }
 
-  function renderLabelOperation(body, entry, onAdvance) {
+  function appendOperationHeader(card, entry, copy, progress) {
+    const header = node('div','ee-operation-header');
+    const label = entry.action === 'read' && document.documentElement.lang === 'en' ? 'Read' : copy.actions[entry.action];
+    header.append(node('span','ee-operation-title',label));
+    if (progress) header.append(node('span','ee-operation-progress',progress));
+    card.append(header);
+  }
+
+  function renderLabelOperation(body, entry, onAdvance, progress) {
     const copy = operationCopy();
     const lang = document.documentElement.lang;
     const words = ({
@@ -388,7 +396,7 @@
       else { saveHistory(); render(); }
     };
     body.append(card);
-    card.append(node('span','ee-operation-title',entry.action === 'read' && document.documentElement.lang === 'en' ? 'Read' : copy.actions[entry.action]));
+    appendOperationHeader(card, entry, copy, progress);
     if (entry.status) {
       card.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : ui().canceled));
       return;
@@ -479,14 +487,14 @@
     body.append(button(ui().cancel,()=>advance('canceled'),'ee-cancel'));
   }
 
-  function renderOperation(body, entry, onAdvance = null) {
-    if (entry.section === 'label') { renderLabelOperation(body,entry,onAdvance); return; }
+  function renderOperation(body, entry, onAdvance = null, progress = null) {
+    if (entry.section === 'label') { renderLabelOperation(body,entry,onAdvance,progress); return; }
     const outside = body;
     const copy = operationCopy();
     const card = node('div', 'ee-card ee-operation ee-operation-' + entry.action);
     body.append(card);
     body = card;
-    body.append(node('span','ee-operation-title',entry.action === 'read' && document.documentElement.lang === 'en' ? 'Read' : copy.actions[entry.action]));
+    appendOperationHeader(body, entry, copy, progress);
     if (entry.section === 'language') {
       const lang = document.documentElement.lang;
       const names = lang === 'en' ? {'zh-CN':'Simplified Chinese','zh-TW':'Traditional Chinese',en:'English'}
@@ -639,7 +647,10 @@
       body.append(table);
       body.append(controls);
       const actions = node('div','ee-card-actions');
-      const confirm = button(copy.actions[entry.action], () => {
+      const confirmLabel = lang === 'en' && entry.action === 'update' ? 'Save changes'
+        : lang === 'en' && entry.action === 'create' && entry.section === 'carry' ? 'Add item'
+        : copy.actions[entry.action];
+      const confirm = button(confirmLabel, () => {
         if (entry.status) return;
         if (titleInput) {
           if (!titleInput.value.trim()) { titleInput.focus(); return; }
@@ -719,10 +730,7 @@
     const card = node('div','ee-card ee-batch-card');
     body.append(card);
     body = card;
-    const heading = lang === 'en' ? 'Review items' : lang === 'zh-TW' ? '逐項確認' : '逐项确认';
-    const header = node('div','ee-batch-heading');
-    header.append(node('strong','',heading), node('span','', (batch.index + 1) + '/' + total));
-    body.append(header);
+    const progress = (batch.index + 1) + ' / ' + total;
     const operation = batch.operations[batch.index];
     batch.current ??= operation.kind === 'clarify' ? {reply:operation.question} : resolveOperation(operation,operation.matchedRecords);
     const advance = () => {
@@ -734,10 +742,11 @@
       thread.scrollTop = thread.scrollHeight;
     };
     if (batch.current.reply != null || batch.current.status === 'stale') {
+      body.append(node('p','ee-operation-progress',progress));
       body.append(node('p','ee-bubble',batch.current.reply ?? operationCopy().stale));
       body.append(button(lang === 'en' ? 'Next' : lang === 'zh-TW' ? '下一項' : '下一项',advance));
     } else {
-      renderOperation(body,batch.current,advance);
+      renderOperation(body,batch.current,advance,progress);
     }
   }
 
