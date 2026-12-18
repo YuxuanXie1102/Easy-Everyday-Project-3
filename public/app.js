@@ -82,9 +82,10 @@
   const label=(name,color)=>`<span class="colorTag" style="--tag:${color}"><i></i>${esc(name)}</span>`;
   const colorFor=(kind,name,list)=>list.find(x=>x[0]===name)?.[1]||extra.archivedColors[kind]?.[name]||'#8da17e';
   const checkApplies=(x,k)=>{if(k<x.start)return false;const dow=parseDay(k).getDay();return x.repeat==='daily'||(x.repeat==='once'&&k===x.start)||(x.repeat==='weekly'&&(x.weekdays||[]).includes(dow))};
+  const hasCheckName=x=>typeof x.text==='string' && x.text.trim()!=='' && x.text!=='新的待确认事项' && x.text!=='未命名事项';
   const checksFor=(k=selected)=>{
-    const templates=extra.checkTemplates.filter(x=>checkApplies(x,k)).map(x=>{const state=(store[k]?.checks||[]).find(s=>s.id===x.id);return {...x,done:!!state?.done}});
-    const ids=new Set(extra.checkTemplates.map(x=>x.id));const legacy=(store[k]?.checks||[]).filter(x=>!ids.has(x.id));return [...templates,...legacy];
+    const templates=extra.checkTemplates.filter(x=>hasCheckName(x)&&checkApplies(x,k)).map(x=>{const state=(store[k]?.checks||[]).find(s=>s.id===x.id);return {...x,done:!!state?.done}});
+    const ids=new Set(extra.checkTemplates.map(x=>x.id));const legacy=(store[k]?.checks||[]).filter(x=>!ids.has(x.id)&&hasCheckName(x));return [...templates,...legacy];
   };
   const setCheckDone=(item,done)=>{let state=day().checks.find(x=>x.id===item.id);if(!state){state={id:item.id,text:item.text,important:item.important,done:false};day().checks.push(state)}state.done=done;save()};
   const assetRecord=(def,k=selected)=>(store[k]?.assets||[]).find(x=>x.id===def.id||x.name===def.name);
@@ -160,7 +161,7 @@
       });
     }
     if (!section || section === 'confirmation') {
-      for (const item of extra.checkTemplates) {
+      for (const item of extra.checkTemplates.filter(hasCheckName)) {
         if (!date || checkApplies(item, date)) records.push({
           section:'confirmation', date:item.start, id:item.id, title:item.text, time:null, important:!!item.important,
           displayTitle:[...document.querySelectorAll('[data-check]')].find(button=>button.dataset.check===String(item.id))?.nextElementSibling?.textContent || item.text,
@@ -255,7 +256,7 @@
         const index = extra.checkTemplates.findIndex(item => item.id === current.id);
         if (index < 0) return false;
         const item = extra.checkTemplates[index];
-        if (action === 'delete') extra.checkTemplates.splice(index, 1);
+        if (action === 'delete') deleteCheckTemplate(item.id);
         else {
           if (title) item.text = title;
           if (date) item.start = date;
@@ -491,16 +492,62 @@
   $('#cancel').onclick=()=>$('#confirm').classList.remove('open');
   $('#yes').onclick=()=>{if(pending){setCheckDone(pending,true);pending=null;render()}$('#confirm').classList.remove('open')};
 
-  function renderCheckManager(){
-    $('#checkRows').innerHTML=extra.checkTemplates.map((x,i)=>`<div class="checkManageRow"><div class="checkManageMain"><input data-check-name="${i}" value="${esc(x.text)}" aria-label="待确认名称"><select data-check-important="${i}" aria-label="确认类型"><option value="false" ${!x.important?'selected':''}>轻松打卡</option><option value="true" ${x.important?'selected':''}>重要确认</option></select></div><div class="checkManageFoot"><label>开始日期 <input type="date" data-check-start="${i}" value="${esc(x.start || key(today))}" required></label><button class="del" data-delete-template="${i}" aria-label="删除">${icons.trash}</button></div></div>`).join('')||'<p class="empty">还没有待确认事项。</p>';
-    $$('[data-check-name]').forEach(el=>el.onchange=()=>{const item=extra.checkTemplates[+el.dataset.checkName];item.text=el.value.trim()||'未命名事项';item.assistantUpdatedAt=Date.now();saveExtra();render()});
-    $$('[data-check-important]').forEach(el=>el.onchange=()=>{const item=extra.checkTemplates[+el.dataset.checkImportant];item.important=el.value==='true';item.assistantUpdatedAt=Date.now();saveExtra();render()});
-    $$('[data-check-start]').forEach(el=>el.onchange=()=>{const item=extra.checkTemplates[+el.dataset.checkStart];if(!el.value){el.value=item.start||key(today);return}item.start=el.value;item.assistantUpdatedAt=Date.now();saveExtra();render()});
-    $$('[data-delete-template]').forEach(b=>b.onclick=()=>{extra.checkTemplates.splice(+b.dataset.deleteTemplate,1);saveExtra();renderCheckManager();render()});
+  let draftCheck=null;
+
+  function deleteCheckTemplate(id){
+    extra.checkTemplates=extra.checkTemplates.filter(item=>item.id!==id);
+    for(const data of Object.values(store)){
+      if(data.checks) data.checks=data.checks.filter(item=>item.id!==id);
+    }
+    save();
+    saveExtra();
   }
-  $('#manageChecks').onclick=()=>{renderCheckManager();$('#checkManager').classList.add('open')};
-  $('#closeChecks').onclick=()=>$('#checkManager').classList.remove('open');
-  $('#newCheckTemplate').onclick=()=>{extra.checkTemplates.push({id:uid(),text:'新的待确认事项',important:false,start:selected,repeat:'daily',weekdays:[]});saveExtra();renderCheckManager();render()};
+
+  function renderCheckManager(){
+    const rows=draftCheck?[...extra.checkTemplates,draftCheck]:extra.checkTemplates;
+    const saveCheckChange=item=>{
+      if(item===draftCheck)return;
+      item.assistantUpdatedAt=Date.now();
+      saveExtra();
+      render();
+    };
+    $('#checkRows').innerHTML=rows.map((x,i)=>`<div class="checkManageRow"><div class="checkManageMain"><input data-check-name="${i}" value="${hasCheckName(x)?esc(x.text):''}" placeholder="待确认名称" aria-label="待确认名称"><select data-check-important="${i}" aria-label="确认类型"><option value="false" ${!x.important?'selected':''}>轻松打卡</option><option value="true" ${x.important?'selected':''}>重要确认</option></select></div><div class="checkManageFoot"><label>开始日期 <input type="date" data-check-start="${i}" value="${esc(x.start || key(today))}" required></label><button class="del" data-delete-template="${i}" aria-label="删除">${icons.trash}</button></div></div>`).join('')||'<p class="empty">还没有待确认事项。</p>';
+    $$('[data-check-name]').forEach(el=>{
+      el.onchange=()=>{
+        const item=rows[+el.dataset.checkName];
+        const name=el.value.trim();
+        if(!name){el.value=hasCheckName(item)?item.text:'';return}
+        item.text=name;
+        if(item===draftCheck){
+          extra.checkTemplates.push(item);
+          draftCheck=null;
+        }
+        saveCheckChange(item);
+      };
+      el.onkeydown=event=>{
+        if(event.key==='Enter'&&!event.isComposing){event.preventDefault();el.blur()}
+      };
+    });
+    $$('[data-check-important]').forEach(el=>el.onchange=()=>{const item=rows[+el.dataset.checkImportant];item.important=el.value==='true';saveCheckChange(item)});
+    $$('[data-check-start]').forEach(el=>el.onchange=()=>{const item=rows[+el.dataset.checkStart];if(!el.value){el.value=item.start||key(today);return}item.start=el.value;saveCheckChange(item)});
+    $$('[data-delete-template]').forEach(b=>b.onclick=()=>{
+      const item=rows[+b.dataset.deleteTemplate];
+      if(item===draftCheck)draftCheck=null;
+      else deleteCheckTemplate(item.id);
+      renderCheckManager();
+      render();
+    });
+  }
+  $('#manageChecks').onclick=()=>{draftCheck=null;renderCheckManager();$('#checkManager').classList.add('open')};
+  $('#closeChecks').onclick=()=>{draftCheck=null;$('#checkManager').classList.remove('open')};
+  $('#newCheckTemplate').onclick=()=>{
+    if(!draftCheck){
+      draftCheck={id:uid(),text:'',important:false,start:selected,repeat:'daily',weekdays:[]};
+      renderCheckManager();
+    }
+    const fields=$$('[data-check-name]');
+    fields[fields.length-1].focus();
+  };
 
   function renderAssets(){
     const defs=extra.assetDefs.filter(x=>x.start<=selected&&(!x.end||selected<x.end)),prev=new Date(parseDay(selected));prev.setDate(prev.getDate()-1);const prevKey=key(prev);
