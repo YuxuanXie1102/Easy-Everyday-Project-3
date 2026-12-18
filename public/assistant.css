@@ -191,7 +191,7 @@
 
 .ee-operation .ee-card-actions .ee-button-primary { margin-inline-start:auto }
 .ee-message-body > .ee-cancel,.ee-batch-card > .ee-cancel {
-  display:block; width:fit-content; margin:8px 0 0; padding-inline:10px;
+  display:block; width:fit-content; margin:8px auto 0; padding-inline:10px;
 }
 
 .ee-timetable fieldset { min-width:0; margin:8px 0; padding:8px; border:1px solid var(--line); border-radius:9px }
@@ -234,3 +234,30 @@
 .ee-assistant .ee-danger { background:#9f3434; color:#fff; border-color:#9f3434 }
 
 .ee-preparing{margin:0;color:var(--muted);font-size:.8125rem;font-style:italic;font-weight:400}
+
+/* Inline task review cards */
+.ee-operation { box-sizing:border-box; padding:14px; overflow-wrap:anywhere }
+.ee-operation-title {
+  display:inline-block; margin:0 0 8px; padding:3px 7px; border-radius:5px;
+  background:color-mix(in srgb,var(--ee-operation-color) 56%,var(--inner));
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.045em;
+}
+[data-dark=true] .ee-operation-title {
+  background:color-mix(in srgb,var(--ee-operation-color) 23%,var(--inner));
+}
+.ee-record-title { margin:0 0 10px; font-size:1.22rem; line-height:1.24; font-weight:750 }
+.ee-operation dl.ee-operation-fields {
+  grid-template-columns:minmax(50px,.72fr) minmax(0,1.28fr);
+  gap:8px 12px; align-items:baseline; margin:0 0 8px;
+}
+.ee-operation-fields dt,.ee-result-count,.ee-location-value { color:var(--muted); font-size:.8rem }
+.ee-operation-fields dd { margin:0 }
+.ee-operation-fields .ee-confirmation-level { padding:0; border:0; margin:0 }
+.ee-operation-fields .ee-confirmation-level label { margin-inline-end:8px; font-size:.8rem }
+.ee-expense-change { background:var(--inner); padding:8px 10px; border-radius:9px; margin:0 0 10px }
+.ee-expense-change strong { font-size:1.19rem }
+.ee-result-count { margin:0 0 8px }
+.ee-location-results { margin:0; padding-inline-start:1.6rem }
+.ee-location-results li { background:var(--inner); padding:7px 9px; border-radius:8px }
+.ee-location-results li::marker { font-weight:700 }
+.ee-operation-delete .ee-card-actions .ee-button-primary { background:#87423b; border-color:#87423b; color:#fff }

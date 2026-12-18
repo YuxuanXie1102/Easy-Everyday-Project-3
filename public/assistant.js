@@ -388,7 +388,7 @@
       else { saveHistory(); render(); }
     };
     body.append(card);
-    card.append(node('strong','ee-operation-title',copy.actions[entry.action]));
+    card.append(node('span','ee-operation-title',entry.action === 'read' && document.documentElement.lang === 'en' ? 'Read' : copy.actions[entry.action]));
     if (entry.status) {
       card.append(node('p','ee-bubble',entry.status === 'saved' ? copy.changed : ui().canceled));
       return;
@@ -446,12 +446,15 @@
           saveHistory(); render();
         }));
       } else {
-        preview.append(node('p','ee-bubble',words.confirm(copy.actions[entry.action])));
+        const deleteTitle = lang === 'en' ? 'Delete ' + plan.oldName + '?'
+          : (lang === 'zh-TW' ? '刪除「' : '删除「') + plan.oldName + '」？';
+        if (entry.action === 'delete') preview.append(node('h3','ee-record-title',deleteTitle));
+        else preview.append(node('p','ee-bubble',words.confirm(copy.actions[entry.action])));
         const line = node('p','ee-label-preview');
         const swatch = node('i','ee-label-swatch');
         swatch.style.backgroundColor = plan.color;
         line.append(swatch,document.createTextNode(entry.action==='update' ? plan.oldName+' → '+plan.newName : plan.oldName || plan.newName));
-        preview.append(line);
+        if (entry.action !== 'delete') preview.append(line);
         if (entry.action === 'delete') {
           preview.append(node('p','ee-card-hint',plan.affected.length ? words.warn : words.empty));
           if (plan.affected.length) {
@@ -463,8 +466,8 @@
           }
         }
         const actions = node('div','ee-card-actions');
-        actions.append(button(ui().edit,()=>{entry.labelEditing=true;render()}),
-          button(words.yes,()=>{
+        if (entry.action !== 'delete') actions.append(button(ui().edit,()=>{entry.labelEditing=true;render()}));
+        actions.append(button(entry.action === 'delete' ? (lang === 'en' ? 'Delete label' : lang === 'zh-TW' ? '刪除標籤' : '删除标签') : words.yes,()=>{
             if (entry.status) return;
             if (window.easyEverydayAssistant.applyLabel(entry,plan)) advance('saved');
             else { entry.labelChanged=true;saveHistory();render(); }
@@ -473,7 +476,7 @@
       }
       card.append(preview);
     }
-    body.append(button(words.no,()=>advance('canceled'),'ee-cancel'));
+    body.append(button(ui().cancel,()=>advance('canceled'),'ee-cancel'));
   }
 
   function renderOperation(body, entry, onAdvance = null) {
@@ -483,7 +486,7 @@
     const card = node('div', 'ee-card ee-operation ee-operation-' + entry.action);
     body.append(card);
     body = card;
-    body.append(node('strong','ee-operation-title',copy.actions[entry.action]));
+    body.append(node('span','ee-operation-title',entry.action === 'read' && document.documentElement.lang === 'en' ? 'Read' : copy.actions[entry.action]));
     if (entry.section === 'language') {
       const lang = document.documentElement.lang;
       const names = lang === 'en' ? {'zh-CN':'Simplified Chinese','zh-TW':'Traditional Chinese',en:'English'}
@@ -531,12 +534,15 @@
           continue;
         }
         const item = node('li');
-        for (const [label,value] of [[labels[0],result.item],[labels[1],result.location]]) {
-          const row = node('div','ee-location-result-line');
-          row.append(node('strong','',label + (lang === 'en' ? ': ' : '：')),document.createTextNode(value || '—'));
-          item.append(row);
-        }
+        item.append(node('strong','ee-location-result-line',result.item || '—'));
+        item.append(node('div','ee-location-result-line ee-location-value',labels[1] + (lang === 'en' ? ': ' : '：') + (result.location || '—')));
         list.append(item);
+      }
+      if (grouped) {
+        body.append(node('h3','ee-record-title',copy.sections.location));
+        const count = lang === 'en' ? results.length + (results.length === 1 ? ' matching item' : ' matching items')
+          : (lang === 'zh-TW' ? '符合的物品：' : '符合的物品：') + results.length;
+        body.append(node('p','ee-result-count',count));
       }
       body.append(list);
       if (entry.hasMore) body.append(node('p','ee-card-hint',copy.more));
@@ -607,19 +613,28 @@
         dd.append(value);
         table.append(dd);
       };
-      row(fieldWords.type,copy.sections[entry.section]);
+      const recordTitle = entry.title || entry.target?.displayTitle || entry.target?.title;
       const change = (oldValue,newValue) => {
         if (entry.action !== 'update' || oldValue == null || newValue == null || oldValue === newValue) return newValue ?? oldValue;
         const pair = node('span','ee-operation-change');
         pair.append(node('del','',oldValue),node('span','',' → '),node('strong','',newValue));
         return pair;
       };
-      row(fieldWords.event,change(entry.target?.displayTitle || entry.target?.title,entry.title));
+      if (recordTitle) body.append(node('h3','ee-record-title',recordTitle));
+      row(lang === 'en' ? 'List' : lang === 'zh-TW' ? '清單' : '清单',copy.sections[entry.section]);
+      if (entry.action === 'update' && entry.title && entry.target?.title && entry.title !== entry.target.title) {
+        row(fieldWords.event,change(entry.target.displayTitle || entry.target.title,entry.title));
+      }
       row(words.date,change(entry.target?.date,entry.date));
       row(words.time,change(entry.target?.time,entry.time));
       row(fieldWords.place,change(entry.target?.place,entry.place));
       const oldAmount = entry.target?.amount;
-      row(fieldWords.amount,change(oldAmount == null ? null : formatAmount(oldAmount),entry.amount == null ? null : formatAmount(entry.amount)));
+      const amount = change(oldAmount == null ? null : formatAmount(oldAmount),entry.amount == null ? null : formatAmount(entry.amount));
+      if (entry.section === 'expense' && amount?.nodeType === 1) {
+        const amountPreview = node('div','ee-expense-change');
+        amountPreview.append(amount);
+        body.append(amountPreview);
+      } else row(fieldWords.amount,amount);
       if (entry.intervalDays) row(fieldWords.repeat,fieldWords.days(entry.intervalDays));
       body.append(table);
       body.append(controls);
@@ -662,7 +677,7 @@
       }
       if (entry.section === 'carry' && ['create','update'].includes(entry.action)) {
         const validity = node('fieldset','ee-confirmation-level');
-        validity.append(node('legend','',fieldWords.validity));
+        validity.setAttribute('aria-label',fieldWords.validity);
         for (const [value,label] of [[false,fieldWords.once],[true,fieldWords.daily]]) {
           const option = node('label');
           const radio = node('input');
@@ -673,7 +688,11 @@
           option.append(radio,document.createTextNode(label));
           validity.append(option);
         }
-        body.append(validity);
+        const value = node('dd');
+        value.append(validity);
+        const locationRow = Array.from(table.children).find(field => field.tagName === 'DT' && field.textContent === fieldWords.place);
+        table.insertBefore(node('dt','',fieldWords.validity),locationRow || null);
+        table.insertBefore(value,locationRow || null);
       }
       if (!entry.editing && !needsName && !needsPlace && !needsAmount && entry.action !== 'delete') {
         actions.append(button(ui().edit, () => { entry.editing = true; render(); }));
