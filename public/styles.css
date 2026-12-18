@@ -270,7 +270,8 @@ body>header .brand{color:var(--text)}
 
 .settingsPreferences {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: clamp(8px, 2vw, 16px);
 }
 
@@ -280,11 +281,10 @@ body>header .brand{color:var(--text)}
 }
 
 .settingsPreferences .appearanceCard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
   text-align: start;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -294,19 +294,23 @@ body>header .brand{color:var(--text)}
   font-size: 1.1em;
 }
 
-.appearanceAction {
+.appearanceLabel {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  width: 100%;
-  justify-content: space-between;
+}
+
+.appearanceLabel > span {
+  color: var(--muted);
+}
+
+.appearanceArrow {
+  align-self: center;
+  font-size: 1.4em;
+  line-height: 1;
 }
 
 @media (max-width: 480px) {
-  .settingsPreferences {
-    grid-template-columns: minmax(0, 3fr) minmax(118px, 2fr);
-  }
-
   .settingsPreferences > .card {
     padding: 12px;
   }
