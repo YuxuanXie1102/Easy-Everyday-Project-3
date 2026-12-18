@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>轻轻过一天</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 <link rel="stylesheet" href="assistant.css?v=20">
 </head>
 <body>
@@ -222,9 +222,11 @@
 <h1>设置</h1>
 </div>
 <article class="card profileCard"><img id="profileAvatar" alt="用户头像"><div><b id="profileDisplayName"></b><p id="profileDisplayBio"></p><button id="openProfile">编辑资料</button></div></article>
-<button class="settingsLink card" id="openThemes"><span><b>界面主题</b></span><i>›</i></button>
 <article class="card languageCard">
-<div class="title"><h2>界面语言</h2></div>
+<div class="title preferencesHeading">
+<h2>界面语言</h2>
+<button class="appearanceButton" id="openThemes"><b>界面主题</b><span aria-hidden="true">›</span></button>
+</div>
 <div class="languageChoices" id="languageChoices">
 <button data-language="zh-CN">简体中文</button>
 <button data-language="zh-TW">繁體中文</button>

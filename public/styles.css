@@ -263,3 +263,28 @@ body>header .brand{color:var(--text)}
 .checkManageFoot input[type=date]{min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--inner)}
 
 .carryRow .carryDelete{width:100%;min-width:28px;display:grid;place-items:center}
+
+.preferencesHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.preferencesHeading .appearanceButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--inner);
+  color: var(--text);
+}
+
+.preferencesHeading .appearanceButton span {
+  color: var(--muted);
+  font-size: 1.2em;
+}
