@@ -205,6 +205,10 @@
     }
   }
   function renderCard(body, draft) {
+    if (draft.status === 'saved' && draft.kind !== 1 && draft.kind !== 2) {
+      appendSavedStatus(body, 'create');
+      return;
+    }
     const c = ui();
     const result = draft.kind === 1 || draft.kind === 2;
     const missing = draft.kind === 3 && !draft.time;
@@ -359,7 +363,7 @@
       const lines = candidates.slice(0, 20).map(record =>
         record.section === 'location' || (record.section === 'carry' && record.place)
           ? {item:record.title, location:record.place}
-          : recordLabel(record,copy));
+          : {summary:recordLabel({...record,date:null,time:null},copy).replace(' · ', ': '), date:record.date, time:record.time});
       const hasMore = candidates.length > 20;
       return {...entry, results:lines.length ? lines : [copy.empty], hasMore};
     }
@@ -371,6 +375,12 @@
       entry.choices = candidates;
     }
     return entry;
+  }
+
+  function appendSavedStatus(body, action) {
+    const lang = document.documentElement.lang;
+    const saved = lang === 'en' ? 'Saved ✅' : lang === 'zh-TW' ? '已儲存 ✅' : '已保存 ✅';
+    body.append(node('p','ee-saved-status ee-saved-' + action,saved));
   }
 
   function appendOperationHeader(card, entry, copy, progress) {
@@ -488,6 +498,10 @@
   }
 
   function renderOperation(body, entry, onAdvance = null, progress = null) {
+    if (entry.status === 'saved' && entry.action !== 'read') {
+      appendSavedStatus(body, entry.action);
+      return;
+    }
     if (entry.section === 'label') { renderLabelOperation(body,entry,onAdvance,progress); return; }
     const outside = body;
     const copy = operationCopy();
@@ -532,9 +546,11 @@
         if (fields.length === 3 && ['Item locations','东西在哪','東西在哪'].includes(fields[0])) {
           return {item:fields[1],location:fields[2]};
         }
+        const dateIndex = fields.findIndex((field,index) => index >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(field));
+        if (dateIndex >= 0) return {summary:fields.slice(0,dateIndex).join(' · ').replace(' · ', ': '), date:fields[dateIndex],time:fields.slice(dateIndex + 1).join(' · ')};
         return line;
       });
-      const grouped = results.some(result => typeof result === 'object' && result !== null);
+      const grouped = results.some(result => result && typeof result === 'object' && 'item' in result);
       const list = node(grouped ? 'ol' : 'ul','ee-operation-results' + (grouped ? ' ee-location-results' : ''));
       for (const result of results) {
         if (!result || typeof result !== 'object') {
@@ -542,6 +558,13 @@
           continue;
         }
         const item = node('li');
+        if ('summary' in result) {
+          item.append(node('div','ee-read-summary',result.summary));
+          const timestamp = [result.date,result.time].filter(Boolean).join(' ');
+          if (timestamp) item.append(node('div','ee-read-time',(lang === 'en' ? 'Time: ' : lang === 'zh-TW' ? '時間：' : '时间：') + timestamp));
+          list.append(item);
+          continue;
+        }
         item.append(node('strong','ee-location-result-line',result.item || '—'));
         item.append(node('div','ee-location-result-line ee-location-value',labels[1] + (lang === 'en' ? ': ' : '：') + (result.location || '—')));
         list.append(item);
@@ -622,9 +645,9 @@
         table.append(dd);
       };
       const recordTitle = entry.title || entry.target?.displayTitle || entry.target?.title;
-      const change = (oldValue,newValue) => {
+      const change = (oldValue,newValue,stacked = false) => {
         if (entry.action !== 'update' || oldValue == null || newValue == null || oldValue === newValue) return newValue ?? oldValue;
-        const pair = node('span','ee-operation-change');
+        const pair = node('span','ee-operation-change' + (stacked ? ' ee-date-change' : ''));
         pair.append(node('del','',oldValue),node('span','',' → '),node('strong','',newValue));
         return pair;
       };
@@ -633,7 +656,7 @@
       if (entry.action === 'update' && entry.title && entry.target?.title && entry.title !== entry.target.title) {
         row(fieldWords.event,change(entry.target.displayTitle || entry.target.title,entry.title));
       }
-      row(words.date,change(entry.target?.date,entry.date));
+      row(words.date,change(entry.target?.date,entry.date,true));
       row(words.time,change(entry.target?.time,entry.time));
       row(fieldWords.place,change(entry.target?.place,entry.place));
       const oldAmount = entry.target?.amount;

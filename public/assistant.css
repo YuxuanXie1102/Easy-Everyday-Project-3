@@ -298,3 +298,14 @@
   .ee-record-title { font-size:16px }
   .ee-operation dl.ee-operation-fields { grid-template-columns:minmax(55px,34%) minmax(0,1fr) }
 }
+
+.ee-saved-status { margin:0; font-size:13px; font-weight:600 }
+.ee-saved-create { color:#26523f }
+.ee-saved-update { color:#2c4f72 }
+.ee-saved-delete { color:#864039 }
+[data-dark=true] .ee-saved-create { color:#a8d6b8 }
+[data-dark=true] .ee-saved-update { color:#b6d6f8 }
+[data-dark=true] .ee-saved-delete { color:#f3bdb6 }
+.ee-date-change strong { display:block; white-space:nowrap }
+.ee-date-change del { white-space:nowrap }
+.ee-read-time { margin-top:3px; color:var(--muted); font-size:13px }
