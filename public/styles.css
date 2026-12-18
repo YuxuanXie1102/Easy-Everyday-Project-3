@@ -264,27 +264,56 @@ body>header .brand{color:var(--text)}
 
 .carryRow .carryDelete{width:100%;min-width:28px;display:grid;place-items:center}
 
-.preferencesHeading {
+.page > .intro h1 {
+  text-transform: uppercase;
+}
+
+.settingsPreferences {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  gap: clamp(8px, 2vw, 16px);
+}
+
+.settingsPreferences > .card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.settingsPreferences .appearanceCard {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-}
-
-.preferencesHeading .appearanceButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: auto;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  background: var(--inner);
+  text-align: start;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
-.preferencesHeading .appearanceButton span {
-  color: var(--muted);
-  font-size: 1.2em;
+.appearanceCard b {
+  font-size: 1.1em;
+}
+
+.appearanceAction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  justify-content: space-between;
+}
+
+@media (max-width: 480px) {
+  .settingsPreferences {
+    grid-template-columns: minmax(0, 3fr) minmax(118px, 2fr);
+  }
+
+  .settingsPreferences > .card {
+    padding: 12px;
+  }
+
+  .settingsPreferences .languageChoices button {
+    width: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
 }

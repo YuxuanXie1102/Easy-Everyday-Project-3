@@ -721,7 +721,7 @@
     '待确认列表':['待確認列表','Confirmation list'],'编辑待确认':['編輯待確認','Edit confirmations'],'饮食与饮水':['飲食與飲水','Food & drinks'],'编辑餐次':['編輯餐次','Edit meals'],
     '记录':['記錄','Records'],'饮食':['飲食','Food'],'资产':['資產','Assets'],'记账':['記帳','Expenses'],'饮食记录':['飲食記錄','Food log'],'资产记录':['資產記錄','Asset log'],'添加资产':['添加資產','Add asset'],'查看全部走势':['查看全部走勢','Compare trends'],'近一周':['近一週','Past week'],'近一个月':['近一個月','Past month'],'日期':['日期','Date'],'金额':['金額','Value'],'涨跌':['漲跌','Change'],'资产走势':['資產走勢','Asset trend'],
     '轻松小工具':['輕鬆小工具','Little tools'],'切换工具':['切換工具','Switch tool'],'今天做什么饭？':['今天做什麼飯？','What should I cook today?'],'食材':['食材','Ingredients'],'调料':['調料','Seasonings'],'今日食谱':['今日食譜','Today’s menu'],'换一组今日食谱':['換一組今日食譜','New menu'],
-    '设置':['設定','Settings'],'把界面调成你看着最舒服的样子。':['把介面調成你看著最舒服的樣子。','Make the interface feel comfortable for you.'],'编辑资料':['編輯資料','Edit profile'],'界面主题':['介面主題','Appearance'],'装饰主题与简约配色':['裝飾主題與簡約配色','Decorative themes and colors'],
+    '设置':['設定','Settings'],'把界面调成你看着最舒服的样子。':['把介面調成你看著最舒服的樣子。','Make the interface feel comfortable for you.'],'编辑资料':['編輯資料','Edit profile'],'界面主题':['介面主題','Appearance'],'更换主题和配色':['更換主題和配色','Change theme & colors'],'装饰主题与简约配色':['裝飾主題與簡約配色','Decorative themes and colors'],
     '界面语言':['介面語言','Language'],'切换后立即生效':['切換後立即生效','Changes immediately'],'跨设备同步':['跨裝置同步','Sync across devices'],'登录以同步':['登入以同步','Sign in to sync'],'已连接':['已連線','Connected'],
     '返回':['返回','Back'],'保存':['儲存','Save'],'取消':['取消','Cancel'],'确定':['確定','Confirm'],'完成':['完成','Done'],'删除':['刪除','Delete'],'编辑':['編輯','Edit'],'添加一项':['添加一項','Add item'],'添加餐次':['添加餐次','Add meal'],
     '重要确认':['重要確認','Important confirmation'],'还没确认':['還沒確認','Not yet'],'确定完成':['確定完成','Confirm done'],'回到今天':['回到今天','Back to today'],

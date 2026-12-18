@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>轻轻过一天</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 <link rel="stylesheet" href="assistant.css?v=20">
 </head>
 <body>
@@ -25,7 +25,7 @@
 <main>
 <section class="page active" id="home">
 <div class="intro">
-<h1>我的一天</h1>
+<h1>主页</h1>
 </div>
 <article class="card hero">
 <div>
@@ -123,7 +123,7 @@
 </section>
 <section class="page" id="records">
 <div class="intro">
-<h1>我的记录</h1>
+<h1>记录</h1>
 </div>
 <div class="tabs">
 <button class="active" data-tab="assets">资产</button>
@@ -222,17 +222,20 @@
 <h1>设置</h1>
 </div>
 <article class="card profileCard"><img id="profileAvatar" alt="用户头像"><div><b id="profileDisplayName"></b><p id="profileDisplayBio"></p><button id="openProfile">编辑资料</button></div></article>
+<div class="settingsPreferences">
 <article class="card languageCard">
-<div class="title preferencesHeading">
-<h2>界面语言</h2>
-<button class="appearanceButton" id="openThemes"><b>界面主题</b><span aria-hidden="true">›</span></button>
-</div>
+<div class="title"><h2>界面语言</h2></div>
 <div class="languageChoices" id="languageChoices">
 <button data-language="zh-CN">简体中文</button>
 <button data-language="zh-TW">繁體中文</button>
 <button data-language="en">English</button>
 </div>
 </article>
+<button class="card appearanceCard" type="button" id="openThemes">
+<b>界面主题</b>
+<span class="appearanceAction"><span>更换主题和配色</span><span aria-hidden="true">›</span></span>
+</button>
+</div>
 </section>
 <section class="page" id="profilePage"><div class="scheduleHead"><button id="closeProfile">← 返回</button><div><h1>编辑资料</h1></div></div><article class="card profileEditor"><label class="avatarEdit"><img id="profileEditAvatar" alt="预览头像"><span>更换头像</span><input id="avatarInput" type="file" accept="image/*" hidden></label><label>用户名<input id="profileName" maxlength="40" placeholder="用户名"></label><label>个性签名<textarea id="profileBio" maxlength="160" placeholder="写一句个性签名…"></textarea></label><small id="profileSaved">资料会自动保存</small></article></section>
 <section class="page" id="themesPage">
@@ -326,7 +329,7 @@
 <div class="trendTableWrap"><table class="trendTable"><thead><tr id="assetTrendHead"><th>日期</th><th>金额</th><th>涨跌</th></tr></thead><tbody id="assetTrendTable"></tbody></table></div>
 </div>
 </div>
-<script src="app.js?v=26">
+<script src="app.js?v=27">
 </script>
 <script src="assistant.js?v=20"></script>
 </body>
