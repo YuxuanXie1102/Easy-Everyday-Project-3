@@ -114,7 +114,7 @@
     $('#state').textContent = selected===key(today)?'今天':d<today?'历史归档':'未来安排';
     $('#date').textContent=cnDate(d); $('#week').textContent=`星期${weekdays[d.getDay()]}`;
     $('#bar').style.width=`${pct}%`; $('#progress').textContent=`今日确认 ${done}/${checks.length} · ${pct}%`;
-    $('#todoDate').textContent=cnDate(d); $('#reportBtn').classList.toggle('visible',d<today);
+    $('#reportBtn').classList.toggle('visible',d<today);
   }
   function assistantRecords(section, date) {
     const records = [];
@@ -485,7 +485,7 @@
 
   function renderChecks() {
     const items=checksFor();
-    $('#checks').innerHTML=[false,true].map(important=>`<section class="checkBox ${important?'important':''}"><header>${important?icons.lock:icons.sparkle}<span><b>${important?'重要确认':'轻松打卡'}</b><small>${important?'确认后才会完成':'点一下就好'}</small></span></header>${items.filter(c=>c.important===important).map(c=>`<div class="checkRow ${c.done?'done':''}"><button class="tick" data-check="${c.id}">${c.done?icons.check:''}</button><span>${esc(c.text)}</span></div>`).join('')||'<p class="checkEmpty">这一天没有待确认事项</p>'}</section>`).join('');
+    $('#checks').innerHTML=[false,true].map(important=>`<section class="checkBox ${important?'important':''}"><header>${important?icons.lock:icons.sparkle}<span><b>${important?'重要确认':'轻松打卡'}</b></span></header>${items.filter(c=>c.important===important).map(c=>`<div class="checkRow ${c.done?'done':''}"><button class="tick" data-check="${c.id}">${c.done?icons.check:''}</button><span>${esc(c.text)}</span></div>`).join('')||'<p class="checkEmpty">这一天没有待确认事项</p>'}</section>`).join('');
     $$('[data-check]').forEach(b=>b.onclick=()=>{const c=items.find(x=>x.id===b.dataset.check);if(c.important&&!c.done){pending=c;$('#confirmText').textContent=`确定已经“${c.text}”了吗？`;$('#confirm').classList.add('open')}else{setCheckDone(c,!c.done);render()}});
   }
   $('#cancel').onclick=()=>$('#confirm').classList.remove('open');
@@ -557,7 +557,7 @@
   $('#openBills').onclick=()=>{const month=expenseMonth();$('#billMonth').value=month;$('#billCat').innerHTML='<option value="">全部</option>'+cats.map(([n])=>`<option>${esc(n)}</option>`).join('');renderBills();showPage('billsPage')};$('#closeBills').onclick=()=>showPage('records');$$('#billsPage input,#billsPage select').forEach(i=>{i.oninput=renderBills;i.onchange=renderBills});
   document.body.insertAdjacentHTML('afterbegin','<div class="geoShapes" aria-hidden="true"><i class="circle g1"></i><i class="star g2"></i><i class="circle g3"></i><i class="star g4"></i><i class="circle g5"></i><i class="star g6"></i><i class="circle g7"></i><i class="star g8"></i><i class="circle g9"></i><i class="star g10"></i><i class="circle g11"></i><i class="star g12"></i><i class="circle g13"></i></div><div class="themeCharacters" aria-hidden="true"><i></i><i></i><i></i></div>');
   $('.calendar').insertAdjacentHTML('afterbegin','<i class="todayMascot" aria-hidden="true"></i>');
-  document.body.insertAdjacentHTML('beforeend','<div class="overlay" id="tagManager"><div class="modal tagModal"><div class="title"><h2 id="tagTitle">编辑标签</h2><button id="closeTags">✕</button></div><div id="tagRows"></div><div class="tagAdd"><input id="newTagName" placeholder="新标签名称"><button id="createTag">添加标签</button></div><p class="tagHint">新标签会自动获得柔和颜色；删除已使用的标签时，旧记录会保留原名称和颜色。</p></div></div>');
+  document.body.insertAdjacentHTML('beforeend','<div class="overlay" id="tagManager"><div class="modal tagModal"><div class="title"><h2 id="tagTitle">编辑标签</h2><button id="closeTags">✕</button></div><div id="tagRows"></div><div class="tagAdd"><input id="newTagName" placeholder="新标签名称"><button id="createTag">添加标签</button></div></div></div>');
   let tagKind='todo';
   const tagTarget=()=>tagKind==='todo'?todoCats:cats;
   const tagField=()=>tagKind==='todo'?'todos':'expenses';
@@ -667,7 +667,7 @@
   const languageText={
     '查看资产和消费记录。':['查看資產和消費記錄。','View asset and expense records.'],'购物清单、物品位置和日常提醒。':['購物清單、物品位置和日常提醒。','Shopping list, item locations, and daily reminders.'],'开始日期':['開始日期','Start date'],
     '主页':['主頁','Home'],'记录':['記錄','Records'],'工具':['工具','Tools'],'设置':['設定','Settings'],'夜间':['夜間','Dark'],'日间':['日間','Light'],
-    '今天，轻轻开始':['今天，輕輕開始','Start today gently'],'重要的事情都在这里，一次完成就好。':['重要的事情都在這裡，一次完成就好。','Everything important is here. One step at a time.'],
+    '我的一天':['我的一天','My day'],'重要的事情都在这里，一次完成就好。':['重要的事情都在這裡，一次完成就好。','Everything important is here. One step at a time.'],
     '生成当日报告':['生成當日報告','View daily report'],'收起日历':['收起日曆','Collapse calendar'],'展开日历':['展開日曆','Expand calendar'],
     '每周安排':['每週安排','Weekly schedule'],'编辑每周安排':['編輯每週安排','Edit schedule'],'特定日期待办':['特定日期待辦','Dated tasks'],'编辑标签':['編輯標籤','Edit labels'],
     '出门检查 · 今天带了什么':['出門檢查 · 今天帶了什麼','Before leaving · What to bring'],'添加今天要带的物品':['添加今天要帶的物品','Add an item to bring'],'以后出门也带上':['以後出門也帶上','Bring this next time too'],'添加':['添加','Add'],'放在哪里':['放在哪裡','Where is it?'],

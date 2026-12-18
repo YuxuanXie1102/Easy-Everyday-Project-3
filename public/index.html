@@ -25,9 +25,7 @@
 <main>
 <section class="page active" id="home">
 <div class="intro">
-<small>MY DAY</small>
-<h1>今天，轻轻开始</h1>
-<p>重要的事情都在这里，一次完成就好。</p>
+<h1>我的一天</h1>
 </div>
 <article class="card hero">
 <div>
@@ -77,8 +75,6 @@
 <article class="card">
 <div class="title">
 <h2>特定日期待办</h2>
-<small id="todoDate">
-</small>
 </div>
 <div class="composer">
 <div class="pills" id="todoCats">
@@ -94,7 +90,6 @@
 <article class="card carryCard">
 <div class="title">
 <h2>出门检查 · 今天带了什么</h2>
-<small>位置每天清空</small>
 </div>
 <div class="carryAdd">
 <input id="carryName" placeholder="添加今天要带的物品">
@@ -118,7 +113,6 @@
 <div class="scheduleHead">
 <button id="cancelSchedule">← 返回</button>
 <div>
-<small>WEEKLY PLAN</small>
 <h1>每周安排</h1>
 <p>课程、固定会议和活动都可以记录在这里。</p>
 </div>
@@ -129,9 +123,7 @@
 </section>
 <section class="page" id="records">
 <div class="intro">
-<small>RECORDS</small>
 <h1>我的记录</h1>
-<p>查看资产和消费记录。</p>
 </div>
 <div class="tabs">
 <button class="active" data-tab="assets">资产</button>
@@ -180,9 +172,7 @@
 <section class="page" id="tools">
 <div class="intro toolIntro">
 <div>
-<small>TOOLS</small>
-<h1>轻松小工具</h1>
-<p>购物清单、物品位置和日常提醒。</p>
+<h1>工具</h1>
 </div>
 <button id="openToolPicker">切换工具</button>
 </div>
@@ -199,7 +189,6 @@
 <article class="card toolView utilityTool" id="whereTool">
 <div class="title">
 <h2>东西在哪</h2>
-<small>长期位置记录</small>
 </div>
 <input id="whereSearch" class="toolSearch" placeholder="搜索物品…">
 <div class="toolForm">
@@ -213,7 +202,6 @@
 <article class="card toolView utilityTool" id="lastTimeTool">
 <div class="title">
 <h2>上次是什么时候？</h2>
-<small>只记录，不催促</small>
 </div>
 <div class="toolForm">
 <input id="lastName" placeholder="记录一件事情">
@@ -225,21 +213,18 @@
 </article>
 
 <article class="card toolView utilityTool" id="forgetTool">
-<div class="title"><h2>今天别忘了</h2><small id="forgetSaved">今天的小便签</small></div>
+<div class="title"><h2>今天别忘了</h2><small id="forgetSaved" aria-live="polite"></small></div>
 <textarea id="forgetEditor" placeholder="一行写一件今天别忘了的事情…"></textarea>
-<p class="tagHint">有内容时，页面右下方会出现可展开的小便签。</p>
 </article>
 </section>
 <section class="page" id="settings">
 <div class="intro">
-<small>SETTINGS</small>
 <h1>设置</h1>
-<p>把界面调成你看着最舒服的样子。</p>
 </div>
 <article class="card profileCard"><img id="profileAvatar" alt="用户头像"><div><b id="profileDisplayName"></b><p id="profileDisplayBio"></p><button id="openProfile">编辑资料</button></div></article>
-<button class="settingsLink card" id="openThemes"><span><b>界面主题</b><small>装饰主题与简约配色</small></span><i>›</i></button>
+<button class="settingsLink card" id="openThemes"><span><b>界面主题</b></span><i>›</i></button>
 <article class="card languageCard">
-<div class="title"><h2>界面语言</h2><small>切换后立即生效</small></div>
+<div class="title"><h2>界面语言</h2></div>
 <div class="languageChoices" id="languageChoices">
 <button data-language="zh-CN">简体中文</button>
 <button data-language="zh-TW">繁體中文</button>
@@ -249,9 +234,9 @@
 </section>
 <section class="page" id="profilePage"><div class="scheduleHead"><button id="closeProfile">← 返回</button><div><h1>编辑资料</h1></div></div><article class="card profileEditor"><label class="avatarEdit"><img id="profileEditAvatar" alt="预览头像"><span>更换头像</span><input id="avatarInput" type="file" accept="image/*" hidden></label><label>用户名<input id="profileName" maxlength="40" placeholder="用户名"></label><label>个性签名<textarea id="profileBio" maxlength="160" placeholder="写一句个性签名…"></textarea></label><small id="profileSaved">资料会自动保存</small></article></section>
 <section class="page" id="themesPage">
-<div class="scheduleHead"><button id="closeThemes">← 返回</button><div><small>APPEARANCE</small><h1>界面主题</h1><p>选择装饰主题，或只使用一种简约配色。</p></div></div>
-<article class="card"><div class="title"><h2>装饰主题</h2><small>选择后自动取消纯色</small></div><div class="decorThemes" id="decorThemes"></div></article>
-<article class="card"><div class="title"><h2>简约配色</h2><small>选择后自动关闭装饰主题</small></div><div class="themes" id="themes"></div></article>
+<div class="scheduleHead"><button id="closeThemes">← 返回</button><div><h1>界面主题</h1></div></div>
+<article class="card"><div class="title"><h2>装饰主题</h2></div><div class="decorThemes" id="decorThemes"></div></article>
+<article class="card"><div class="title"><h2>简约配色</h2></div><div class="themes" id="themes"></div></article>
 </section>
 </main>
 </div>
@@ -340,7 +325,7 @@
 <div class="trendTableWrap"><table class="trendTable"><thead><tr id="assetTrendHead"><th>日期</th><th>金额</th><th>涨跌</th></tr></thead><tbody id="assetTrendTable"></tbody></table></div>
 </div>
 </div>
-<script src="app.js?v=22">
+<script src="app.js?v=23">
 </script>
 <script src="assistant.js?v=20"></script>
 </body>
