@@ -270,7 +270,7 @@ body>header .brand{color:var(--text)}
 
 .settingsPreferences {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
   align-items: stretch;
   gap: clamp(8px, 2vw, 16px);
 }
@@ -290,8 +290,12 @@ body>header .brand{color:var(--text)}
   overflow-wrap: anywhere;
 }
 
-.appearanceCard b {
-  font-size: 1.1em;
+.settingsPreferences .languageCard h2,
+.settingsPreferences .appearanceCard b {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .appearanceLabel {
@@ -310,7 +314,18 @@ body>header .brand{color:var(--text)}
   line-height: 1;
 }
 
+@media (max-width: 640px) {
+  .settingsPreferences .languageCard h2,
+  .settingsPreferences .appearanceCard b {
+    font-size: 17px;
+  }
+}
+
 @media (max-width: 480px) {
+  .settingsPreferences {
+    grid-template-columns: minmax(0, 3fr) minmax(118px, 2fr);
+  }
+
   .settingsPreferences > .card {
     padding: 12px;
   }
