@@ -173,7 +173,8 @@
 .ee-confirmation-level label { display:inline-flex; align-items:center; gap:4px; margin-inline-end:12px }
 
 .ee-message-assistant .ee-message-body:has(> .ee-operation, > .ee-batch-card) {
-  flex:0 1 344px;
+  flex:0 1 280px;
+  margin-inline-end:20px;
 }
 .ee-batch-card {
   width:100%;
@@ -255,16 +256,16 @@
   display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:13px;
 }
 .ee-operation-title {
-  display:inline-block; margin:0; padding:7px 10px; border-radius:8px;
+  display:inline-block; margin:0; padding:3px 6px; border-radius:5px;
   background:color-mix(in srgb,var(--ee-operation-color) 35%,#fff);
-  color:var(--ee-operation-ink); font-size:12px; font-weight:600;
+  color:var(--ee-operation-ink); font-size:10px; font-weight:600;
   line-height:1.3; text-transform:uppercase;
 }
 .ee-operation-progress { margin:0; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums }
 [data-dark=true] .ee-operation-title {
   background:color-mix(in srgb,var(--ee-operation-color) 23%,var(--inner)); color:var(--text);
 }
-.ee-record-title { margin:0 0 13px; font-size:23px; line-height:1.3; font-weight:700 }
+.ee-record-title { margin:0 0 13px; font-size:17px; line-height:1.3; font-weight:700 }
 .ee-operation dl.ee-operation-fields {
   grid-template-columns:minmax(0,94px) minmax(0,1fr);
   gap:11px 10px; align-items:baseline; margin:0; padding-top:10px;
@@ -294,6 +295,6 @@
 .ee-label-affected { border-top:1px solid var(--line); padding-top:10px }
 @media (max-width:400px) {
   .ee-operation { padding:14px }
-  .ee-record-title { font-size:20px }
+  .ee-record-title { font-size:16px }
   .ee-operation dl.ee-operation-fields { grid-template-columns:minmax(55px,34%) minmax(0,1fr) }
 }
