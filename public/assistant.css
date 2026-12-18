@@ -111,7 +111,7 @@
 .ee-assistant .ee-demo-toggle { background:transparent; border-style:dashed }
 .ee-composer-row { min-width:0 }
 @media (min-width:1000px) {
-  :root { --ee-side-width:clamp(340px,33vw,440px) }
+  :root { --ee-side-width:clamp(390px,36vw,500px) }
   .ee-assistant-panel { width:var(--ee-side-width) }
 
 
@@ -172,7 +172,15 @@
 .ee-confirmation-level { margin:10px 0 0; padding:6px 10px; border:1px solid var(--line); border-radius:10px }
 .ee-confirmation-level label { display:inline-flex; align-items:center; gap:4px; margin-inline-end:12px }
 
-.ee-batch-card { width:min(320px,100%) }
+.ee-message-assistant .ee-message-body:has(> .ee-operation, > .ee-batch-card) {
+  flex:1;
+}
+.ee-batch-card {
+  width:100%;
+  padding:0;
+  border:0;
+  background:transparent;
+}
 
 .ee-operation { width:100%; margin-top:4px }
 .ee-operation-create { --ee-operation-color:#d7eddf }
@@ -236,7 +244,7 @@
 .ee-preparing{margin:0;color:var(--muted);font-size:.8125rem;font-style:italic;font-weight:400}
 
 /* Inline task review cards */
-.ee-operation { box-sizing:border-box; padding:17px; overflow-wrap:anywhere }
+.ee-operation { box-sizing:border-box; padding:clamp(17px, 2vw, 21px); overflow-wrap:anywhere }
 .ee-operation-title {
   display:inline-block; margin:0 0 8px; padding:3px 7px; border-radius:5px;
   background:color-mix(in srgb,var(--ee-operation-color) 35%,#fff);
